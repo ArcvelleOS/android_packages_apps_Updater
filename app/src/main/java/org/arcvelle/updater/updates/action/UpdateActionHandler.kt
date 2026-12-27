@@ -204,8 +204,18 @@ class UpdateActionHandler(
                 )
             )
 
-            UpdateActionType.REBOOT ->
-                activity.getSystemService(PowerManager::class.java).reboot(null)
+            UpdateActionType.REBOOT -> {
+                val power = activity.getSystemService(PowerManager::class.java)
+                if (DeviceInfoUtils.needsAddonReflash(activity)) {
+                    showConfirmDialog(
+                        title = activity.getString(R.string.reboot_to_recovery),
+                        message = activity.getString(R.string.vanilla_addon_ready),
+                        onConfirm = { power.reboot(PowerManager.REBOOT_RECOVERY) },
+                    )
+                } else {
+                    power.reboot(null)
+                }
+            }
         }
     }
 
@@ -239,7 +249,19 @@ class UpdateActionHandler(
     }
 
     private fun showInstallConfirmation(update: Update) {
-        val messageRes = if (DeviceInfoUtils.isABDevice) {
+        val hasAddon = DeviceInfoUtils.needsAddonReflash(activity)
+        if (hasAddon && !DeviceInfoUtils.isABDevice) {
+            showDialog(
+                AlertDialogState(
+                    title = activity.getString(R.string.apply_update_dialog_title),
+                    text = AnnotatedString(activity.getString(R.string.vanilla_addon_manual)),
+                )
+            )
+            return
+        }
+        val messageRes = if (hasAddon) {
+            R.string.vanilla_addon_install
+        } else if (DeviceInfoUtils.isABDevice) {
             R.string.apply_update_dialog_message_ab
         } else {
             R.string.apply_update_dialog_message

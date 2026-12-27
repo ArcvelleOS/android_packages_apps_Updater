@@ -5,6 +5,8 @@
 
 package org.arcvelle.updater.deviceinfo
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemProperties
 import com.android.settingslib.DeviceInfoUtils as SettingsLibDeviceInfoUtils
@@ -47,6 +49,22 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
     val branch: String = SystemProperties.get("ro.aospa.version.major")
     val flavor: String = SystemProperties.get("ro.aospa.build.flavor")
     val downloadPath: String = "$branch/$device" + if (flavor == "vanilla") "/vanilla" else ""
+
+    // Play services and microG share the same package ID. User-installed apps survive OTAs.
+    @JvmStatic
+    fun needsAddonReflash(context: Context): Boolean {
+        if (flavor != "vanilla") return false
+        val pm = context.packageManager
+        return listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending")
+            .any { name ->
+                try {
+                    pm.getApplicationInfo(name, PackageManager.MATCH_SYSTEM_ONLY or
+                        PackageManager.MATCH_DISABLED_COMPONENTS).isSystemApp()
+                } catch (_: PackageManager.NameNotFoundException) {
+                    false
+                }
+            }
+    }
 
     // Mutable at runtime
     @JvmStatic

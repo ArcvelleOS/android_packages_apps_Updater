@@ -195,4 +195,8 @@
     <string name="local_update_import_success_message">Build date: <xliff:g id="build_date" example="Apr 27">%1$s</xliff:g>\n\nTap the imported update to view available actions.</string>
     <string name="local_update_import_failure">Check your connection and choose a published update for this device and build type</string>
     <string name="local_update_name">Local update</string>
+    <string name="vanilla_addon_install">This vanilla update replaces Google apps or microG flashed separately. Have your compatible add-on ZIP ready. When the update finishes, restart to recovery and flash the ZIP on the updated slot before starting Android.</string>
+    <string name="vanilla_addon_manual">This device needs a manual update. Export the verified vanilla ZIP, then install it and your compatible add-on in recovery before starting Android.</string>
+    <string name="reboot_to_recovery">Restart to recovery</string>
+    <string name="vanilla_addon_ready">Flash your Google apps or microG ZIP on the updated slot in recovery before starting Android.</string>
 </resources>

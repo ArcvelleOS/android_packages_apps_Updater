@@ -4,6 +4,7 @@
  */
 package org.arcvelle.updater.controller;
 
+import org.arcvelle.updater.deviceinfo.DeviceInfoUtils;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -412,10 +413,13 @@ public class UpdaterService extends Service {
                 mNotificationBuilder.setStyle(null);
                 mNotificationBuilder.setSmallIcon(R.drawable.ic_notification);
                 mNotificationBuilder.setProgress(0, 0, false);
-                String text = getString(R.string.installing_update_finished);
+                boolean hasAddon = DeviceInfoUtils.needsAddonReflash(this);
+                String text = getString(hasAddon
+                        ? R.string.vanilla_addon_ready : R.string.installing_update_finished);
+                mNotificationBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(text));
                 mNotificationBuilder.setContentText(text);
                 mNotificationBuilder.addAction(R.drawable.ic_notification,
-                        getString(R.string.reboot),
+                        getString(hasAddon ? R.string.reboot_to_recovery : R.string.reboot),
                         getRebootPendingIntent());
                 mNotificationBuilder.setTicker(text);
                 mNotificationBuilder.setOngoing(false);

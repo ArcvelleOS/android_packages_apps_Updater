@@ -38,7 +38,8 @@ public class UpdaterReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (ACTION_INSTALL_REBOOT.equals(intent.getAction())) {
             PowerManager pm = context.getSystemService(PowerManager.class);
-            pm.reboot(null);
+            pm.reboot(DeviceInfoUtils.needsAddonReflash(context)
+                    ? PowerManager.REBOOT_RECOVERY : null);
         } else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
             Utils.removeUncryptFiles(Utils.getDownloadPath(context));
             UpdatesCheckWorker.schedulePeriodicCheck(context);

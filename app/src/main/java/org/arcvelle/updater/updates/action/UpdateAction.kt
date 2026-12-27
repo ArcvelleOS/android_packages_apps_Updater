@@ -8,6 +8,7 @@ package org.arcvelle.updater.updates.action
 import android.content.Context
 import androidx.annotation.StringRes
 import org.arcvelle.updater.R
+import org.arcvelle.updater.deviceinfo.DeviceInfoUtils
 
 enum class UpdateActionType(@param:StringRes val titleRes: Int) {
     START_DOWNLOAD(R.string.action_download),
@@ -20,7 +21,11 @@ enum class UpdateActionType(@param:StringRes val titleRes: Int) {
     RESUME_INSTALL(R.string.action_resume),
     CANCEL_INSTALL(android.R.string.cancel),
 
-    REBOOT(R.string.reboot),
+    REBOOT(R.string.reboot) {
+        override fun title(context: Context) = context.getString(
+            if (DeviceInfoUtils.needsAddonReflash(context)) R.string.reboot_to_recovery else titleRes
+        )
+    },
     SHOW_INFO(R.string.action_info),
     OPEN_GUIDE(R.string.action_open_guide),
 
