@@ -1,0 +1,3 @@
+on post-fs-data
+    mkdir /data/arcvelle_updates 0770 system cache encryption=Require
+    restorecon /data/arcvelle_updates

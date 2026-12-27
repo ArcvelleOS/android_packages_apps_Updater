@@ -1,0 +1,43 @@
+/*
+ * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package org.arcvelle.updater.util
+
+import org.arcvelle.updater.data.Update
+import org.arcvelle.updater.deviceinfo.DeviceInfoUtils
+import java.io.File
+
+object InstallUtils {
+    @JvmStatic
+    fun isScratchMounted() = runCatching {
+        File("/proc/mounts").useLines { lines ->
+            lines.any { it.split(" ")[1] == "/mnt/scratch" }
+        }
+    }.getOrDefault(false)
+
+    enum class BlockedReason {
+        NONE, DOWNGRADE, VERSION_UNSUPPORTED
+    }
+
+    @JvmStatic
+    fun getBlockedReason(update: Update) = when {
+        !DeviceInfoUtils.isDowngradingAllowed &&
+                (update.timestamp < DeviceInfoUtils.buildDateTimestamp ||
+                        update.osSdkLevel < DeviceInfoUtils.sdkLevel) -> BlockedReason.DOWNGRADE
+
+        !DeviceInfoUtils.isMajorUpdateAllowed &&
+                update.osSdkLevel > DeviceInfoUtils.sdkLevel -> BlockedReason.VERSION_UNSUPPORTED
+
+        else -> BlockedReason.NONE
+    }
+
+    @JvmStatic
+    fun canInstall(update: Update) = getBlockedReason(update) == BlockedReason.NONE
+
+    @JvmStatic
+    // Download the complete signed ZIP before handing it to update_engine.
+    @Suppress("UNUSED_PARAMETER")
+    fun canStreamUpdate(update: Update, streamUpdatesEnabled: Boolean) = false
+}
