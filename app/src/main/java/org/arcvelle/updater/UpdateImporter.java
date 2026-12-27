@@ -126,6 +126,7 @@ public class UpdateImporter {
         final String name = activity.getString(R.string.local_update_name);
         return new Update.Builder()
             .setName(name)
+            .setType(org.arcvelle.updater.data.source.network.ReleaseChannel.getImportChannel())
             .setFile(file)
             .setFileSize(file.length())
             .setTimestamp(metadata.getTimestamp())

@@ -17,6 +17,11 @@ object ReleaseChannel {
             BuildInfo.releaseType in setOf("official", "stable") &&
             slug.matches(BuildInfo.branch) && slug.matches(BuildInfo.device)
 
+    @JvmStatic
+    val importChannel: String
+        get() = listOf(BuildInfo.branch, BuildInfo.device, BuildInfo.flavor)
+            .joinToString("/")
+
     fun acceptsFile(name: String, url: String?, sha: String, size: Long, type: String?): Boolean {
         if (!enabled || !digest.matches(sha) || size <= 0) return false
         if (type != "official" && type != "stable") return false

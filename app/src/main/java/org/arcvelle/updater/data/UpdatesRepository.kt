@@ -5,7 +5,6 @@
 
 package org.arcvelle.updater.data
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -13,12 +12,10 @@ import kotlinx.serialization.SerializationException
 import org.arcvelle.updater.data.source.local.UpdatesLocalDataSource
 import org.arcvelle.updater.data.source.network.UpdatesNetworkDataSource
 import org.arcvelle.updater.data.source.network.toUpdate
-import org.arcvelle.updater.deviceinfo.DeviceInfoUtils
 import org.arcvelle.updater.notifications.NotificationHelper
 import org.arcvelle.updater.util.NetworkMonitor
 import java.io.IOException
 
-private const val TAG = "UpdatesRepository"
 
 class UpdatesRepository(
     private val networkMonitor: NetworkMonitor,
@@ -46,7 +43,7 @@ class UpdatesRepository(
 
         withContext(Dispatchers.IO) {
             localUpdates.values.filter {
-                it.downloadId != Update.LOCAL_ID && !filterUpdates(it)
+                !filterUpdates(it)
             }.forEach {
                 it.file?.delete()
                 localDataSource.removeUpdate(it.downloadId)
@@ -89,26 +86,6 @@ class UpdatesRepository(
         return System.currentTimeMillis()
     }
 
-    private fun filterUpdates(update: Update): Boolean {
-        if (!org.arcvelle.updater.data.source.network.ReleaseChannel.acceptsFile(
-                update.name, update.downloadUrl, update.downloadId, update.fileSize)) return false
-        val isCurrentBuild = update.timestamp == DeviceInfoUtils.buildDateTimestamp
-        val isOlderBuild = update.timestamp < DeviceInfoUtils.buildDateTimestamp
-
-        if (!DeviceInfoUtils.isDowngradingAllowed && (isOlderBuild || isCurrentBuild)) {
-            Log.d(TAG, "${update.name} is not newer than the current build")
-            return false
-        }
-
-        if (update.osSdkLevel < DeviceInfoUtils.sdkLevel) {
-            Log.d(TAG, "${update.name} is older than current Android version")
-            return false
-        }
-
-        if (!update.type.equals(DeviceInfoUtils.releaseType, ignoreCase = true)) {
-            Log.d(TAG, "${update.name} has type ${update.type}")
-            return false
-        }
-        return true
-    }
+    private fun filterUpdates(update: Update): Boolean =
+        org.arcvelle.updater.util.InstallUtils.canInstall(update)
 }
