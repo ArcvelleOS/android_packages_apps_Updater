@@ -18,6 +18,7 @@ import org.arcvelle.updater.UpdaterApplication;
 import org.arcvelle.updater.data.Update;
 import org.arcvelle.updater.data.UpdateStatus;
 import org.arcvelle.updater.data.UserPreferencesRepository;
+import org.arcvelle.updater.deviceinfo.DeviceInfoUtils;
 import org.arcvelle.updater.download.SingleRangeHttpFetcher;
 import org.arcvelle.updater.misc.Constants;
 import org.arcvelle.updater.misc.Utils;
@@ -274,8 +275,18 @@ class ABUpdateInstaller {
 
         applyPerformanceMode(mUserPreferencesRepository.getAbPerfModeBlocking());
 
+        // This request comes from the installed system, never the downloaded ZIP.
+        final String restore = DeviceInfoUtils.addonRestoreRequest(mContext);
+        List<String> headers = new ArrayList<>();
+        for (String header : headerKeyValuePairs) {
+            if (!header.startsWith("ARCVELLE_ADDONS=")) headers.add(header);
+        }
+        if (restore != null) headers.add("ARCVELLE_ADDONS=" + restore);
+        PreferenceManager.getDefaultSharedPreferences(mContext).edit()
+                .remove(Constants.PREF_RESTORE_ADDONS_ID)
+                .apply();
         try {
-            mUpdateEngine.applyPayload(url, offset, size, headerKeyValuePairs);
+            mUpdateEngine.applyPayload(url, offset, size, headers.toArray(new String[0]));
         } catch (ServiceSpecificException e) {
             if (e.errorCode == 66 /* kUpdateAlreadyInstalled */) {
                 installationDone(true);
@@ -295,6 +306,7 @@ class ABUpdateInstaller {
 
         PreferenceManager.getDefaultSharedPreferences(mContext).edit()
                 .putString(PREF_INSTALLING_AB_ID, mDownloadId)
+                .putString(Constants.PREF_RESTORE_ADDONS_ID, restore == null ? null : mDownloadId)
                 .apply();
 
     }

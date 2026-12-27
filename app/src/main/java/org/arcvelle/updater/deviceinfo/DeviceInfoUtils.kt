@@ -9,6 +9,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemProperties
+import androidx.preference.PreferenceManager
+import java.io.File
+import org.arcvelle.updater.misc.Constants
 import com.android.settingslib.DeviceInfoUtils as SettingsLibDeviceInfoUtils
 
 object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
@@ -50,12 +53,14 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
     val flavor: String = SystemProperties.get("ro.aospa.build.flavor")
     val downloadPath: String = "$branch/$device" + if (flavor == "vanilla") "/vanilla" else ""
 
+    private val corePackages = listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending")
+
     // Play services and microG share the same package ID. User-installed apps survive OTAs.
     @JvmStatic
-    fun needsAddonReflash(context: Context): Boolean {
+    fun hasSystemAddons(context: Context): Boolean {
         if (flavor != "vanilla") return false
         val pm = context.packageManager
-        return listOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending")
+        return corePackages
             .any { name ->
                 try {
                     pm.getApplicationInfo(name, PackageManager.MATCH_SYSTEM_ONLY or
@@ -64,6 +69,59 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
                     false
                 }
             }
+    }
+
+    // Ask for the factory APK even when a Play Store update lives on /data.
+    // A full restore must include every installed core package, including GMS
+    // when its APK is delivered inside the MindTheGapps system APEX.
+    @JvmStatic
+    fun addonRestoreRequest(context: Context): String? {
+        if (!isABDevice || flavor != "vanilla" || releaseType !in setOf("official", "stable") ||
+            SystemProperties.get("ro.aospa.ota.addons") != "1" ||
+            SystemProperties.get("ro.boot.verifiedbootstate") != "orange"
+        ) return null
+        val scripts = File("/system/addon.d").list()?.filter { it.endsWith(".sh") } ?: return null
+        val known = setOf("30-gapps.sh", "70-fakegapps.sh", "00-1-microg.sh")
+        val module = Regex("""(05|09|10)-[0-9]{2,}-[a-zA-Z0-9_.+-]+\.sh""")
+        if (scripts.isEmpty() || scripts.any { it !in known && !module.matches(it) }) return null
+
+        val paths = mutableSetOf<String>()
+        val pm = context.packageManager
+        for (name in corePackages) {
+            try {
+                val flags = PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DISABLED_COMPONENTS
+                if (!pm.getApplicationInfo(name, flags).isSystemApp()) continue
+                val apk = try {
+                    pm.getPackageInfo(name, flags or PackageManager.MATCH_FACTORY_ONLY)
+                        .applicationInfo?.sourceDir
+                } catch (_: PackageManager.NameNotFoundException) {
+                    return null
+                } ?: return null
+                paths += when {
+                    apk.startsWith("/apex/com.google.android.gmssystem/") ||
+                        apk.startsWith("/apex/com.google.android.gmssystem@") ->
+                        "/product/apex/com.google.android.gmssystem.prodvic.apex"
+                    apk.startsWith("/system/product/") || apk.startsWith("/system/system_ext/") ->
+                        apk.removePrefix("/system")
+                    apk.startsWith("/system/") || apk.startsWith("/product/") ||
+                        apk.startsWith("/system_ext/") -> apk
+                    else -> return null
+                }
+            } catch (_: PackageManager.NameNotFoundException) {
+                continue
+            }
+        }
+        return paths.takeIf { it.isNotEmpty() }?.joinToString(",")
+    }
+
+    // Only the specific update that requested and completed restoration may
+    // skip recovery. Do not infer success from the presence of a script.
+    @JvmStatic
+    fun needsAddonReflash(context: Context): Boolean {
+        if (!hasSystemAddons(context)) return false
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val pending = prefs.getString(Constants.PREF_NEEDS_REBOOT_ID, null) ?: return true
+        return prefs.getString(Constants.PREF_RESTORE_ADDONS_ID, null) != pending
     }
 
     // Mutable at runtime

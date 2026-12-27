@@ -249,7 +249,7 @@ class UpdateActionHandler(
     }
 
     private fun showInstallConfirmation(update: Update) {
-        val hasAddon = DeviceInfoUtils.needsAddonReflash(activity)
+        val hasAddon = DeviceInfoUtils.hasSystemAddons(activity)
         if (hasAddon && !DeviceInfoUtils.isABDevice) {
             showDialog(
                 AlertDialogState(
@@ -259,7 +259,9 @@ class UpdateActionHandler(
             )
             return
         }
-        val messageRes = if (hasAddon) {
+        val messageRes = if (hasAddon && DeviceInfoUtils.addonRestoreRequest(activity) != null) {
+            R.string.vanilla_addon_restore
+        } else if (hasAddon) {
             R.string.vanilla_addon_install
         } else if (DeviceInfoUtils.isABDevice) {
             R.string.apply_update_dialog_message_ab
