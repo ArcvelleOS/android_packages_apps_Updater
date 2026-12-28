@@ -6,14 +6,17 @@
 package org.arcvelle.updater.updates.action
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.PowerManager
+import android.widget.Toast
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.core.net.toUri
+import java.time.format.FormatStyle
 import org.arcvelle.updater.R
 import org.arcvelle.updater.UpdaterApplication
 import org.arcvelle.updater.controller.UpdaterController
@@ -24,7 +27,6 @@ import org.arcvelle.updater.misc.Utils
 import org.arcvelle.updater.util.BatteryMonitor.BatteryState
 import org.arcvelle.updater.util.InstallUtils
 import org.arcvelle.updater.util.StringUtil
-import java.time.format.FormatStyle
 
 class UpdateActionHandler(
     private val activity: Activity,
@@ -184,25 +186,19 @@ class UpdateActionHandler(
 
             UpdateActionType.EXPORT -> exportUpdate(update)
 
-            UpdateActionType.OPEN_GUIDE -> activity.startActivity(
-                Intent(
-                    Intent.ACTION_VIEW,
-                    activity.getString(
-                        R.string.blocked_update_info_url,
-                        DeviceInfoUtils.downloadPath,
-                    ).toUri(),
-                )
-            )
-
-            UpdateActionType.VIEW_DOWNLOADS -> activity.startActivity(
-                Intent(
-                    Intent.ACTION_VIEW,
-                    activity.getString(
-                        R.string.menu_downloads_url,
-                        DeviceInfoUtils.downloadPath,
-                    ).toUri(),
-                )
-            )
+            UpdateActionType.OPEN_GUIDE, UpdateActionType.VIEW_DOWNLOADS -> {
+                val url = if (action.type == UpdateActionType.OPEN_GUIDE) {
+                    R.string.blocked_update_info_url
+                } else {
+                    R.string.menu_downloads_url
+                }
+                try {
+                    val uri = activity.getString(url, DeviceInfoUtils.downloadPath).toUri()
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(activity, R.string.arcvelle_no_browser, Toast.LENGTH_SHORT).show()
+                }
+            }
 
             UpdateActionType.REBOOT -> {
                 val power = activity.getSystemService(PowerManager::class.java)

@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,7 +39,8 @@ fun UpdateList(
     }
 
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var expandedItemIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val newest = items.first().downloadId
+    var expandedItemIds by rememberSaveable(newest) { mutableStateOf(listOf(newest)) }
     val activeItems = items.filter { it.progress != null }
     val collapsedVisibleItems =
         (listOf(items.first()) + activeItems).distinctBy { it.downloadId }
@@ -52,28 +54,30 @@ fun UpdateList(
     Column(modifier = modifier) {
         Category {
             items.forEach { item ->
-                AnimatedVisibility(visible = item.downloadId in visibleItemIds) {
-                    val staysExpanded = item.progress != null
-                    val itemExpanded = staysExpanded || (item.downloadId in expandedItemIds)
-                    val onExpandToggle = if (staysExpanded) {
-                        null
-                    } else {
-                        {
-                            expandedItemIds =
-                                if (item.downloadId in expandedItemIds) {
-                                    expandedItemIds - item.downloadId
-                                } else {
-                                    expandedItemIds + item.downloadId
-                                }
+                key(item.downloadId) {
+                    AnimatedVisibility(visible = item.downloadId in visibleItemIds) {
+                        val staysExpanded = item.progress != null
+                        val itemExpanded = staysExpanded || (item.downloadId in expandedItemIds)
+                        val onExpandToggle = if (staysExpanded) {
+                            null
+                        } else {
+                            {
+                                expandedItemIds =
+                                    if (item.downloadId in expandedItemIds) {
+                                        expandedItemIds - item.downloadId
+                                    } else {
+                                        expandedItemIds + item.downloadId
+                                    }
+                            }
                         }
-                    }
 
-                    UpdateItem(
-                        state = item,
-                        expanded = itemExpanded,
-                        onExpandToggle = onExpandToggle,
-                        onAction = { action -> onAction(action, item.downloadId) },
-                    )
+                        UpdateItem(
+                            state = item,
+                            expanded = itemExpanded,
+                            onExpandToggle = onExpandToggle,
+                            onAction = { action -> onAction(action, item.downloadId) },
+                        )
+                    }
                 }
             }
         }
@@ -84,7 +88,7 @@ fun UpdateList(
                 hiddenItemCount = hiddenItemCount,
                 onExpandedChange = {
                     expanded = it
-                    if (!it) expandedItemIds = emptySet()
+                    if (!it) expandedItemIds = expandedItemIds.filter { id -> id == newest }
                 },
             )
         }

@@ -92,6 +92,9 @@
     <string name="menu_delete_update">Delete</string>
     <string name="menu_export_update">Export update</string>
     <string name="menu_changelog_url" translatable="false">https://raw.githubusercontent.com/ArcvelleOS/OTA/vertex/<xliff:g id="device">%1$s</xliff:g>/changelog.txt</string>
+    <string name="arcvelle_expanded">Expanded</string>
+    <string name="arcvelle_collapsed">Collapsed</string>
+    <string name="arcvelle_downloads">Browse builds</string>
     <string name="arcvelle_changes_title">What’s new</string>
     <string name="arcvelle_no_checks">No update checks yet</string>
     <string name="arcvelle_changes_saved">Couldn’t refresh. Showing a saved copy from %1$s.</string>
