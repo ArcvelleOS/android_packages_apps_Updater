@@ -172,7 +172,7 @@ private fun TvUpdatesList(
             },
         )
 
-        if (items.isEmpty() && !checkUiState.isStatusVisible) {
+        if (items.isEmpty() && !checkUiState.isStatusVisible && checkModel.lastCheckedTimestamp > 0L) {
             TvMessage(
                 title = stringResource(R.string.updates_zero_state_title),
                 description = stringResource(R.string.updates_zero_state_description),

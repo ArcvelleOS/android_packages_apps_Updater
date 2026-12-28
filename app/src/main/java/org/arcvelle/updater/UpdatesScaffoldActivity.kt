@@ -315,7 +315,8 @@ private fun UpdatesActionPane(
         )
         UpdateList(
             items = actionState.items,
-            isUpdatesCheckStatusVisible = actionState.checkUiState.isStatusVisible,
+            isUpdatesCheckStatusVisible = actionState.checkUiState.isStatusVisible ||
+                model.lastCheckedTimestamp <= 0L,
             onAction = actionState.onAction,
         )
         UpdatesFooter(

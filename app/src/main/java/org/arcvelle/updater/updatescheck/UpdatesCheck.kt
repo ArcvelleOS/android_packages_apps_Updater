@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,9 +80,7 @@ fun UpdatesCheck(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val lastCheckedText = remember(model.lastCheckedTimestamp) {
-        formatLastCheckedText(context, model.lastCheckedTimestamp)
-    }
+    val lastCheckedText = formatLastCheckedText(context, model.lastCheckedTimestamp)
 
     Column(
         modifier = modifier
@@ -117,11 +115,9 @@ fun UpdatesCheck(
 
         Text(
             text = lastCheckedText,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = SettingsDimension.itemPaddingEnd),
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -131,12 +127,9 @@ private fun CheckForUpdatesButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FilledTonalButton(
+    Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
         Text(text = stringResource(R.string.check_for_updates))
     }
@@ -213,6 +206,7 @@ internal fun formatLastCheckedText(
     context: Context,
     timestampMillis: Long,
 ): String {
+    if (timestampMillis <= 0L) return context.getString(R.string.arcvelle_no_checks)
     val time = DateFormat.getTimeFormat(context).format(Date(timestampMillis))
 
     if (DateUtils.isToday(timestampMillis)) {

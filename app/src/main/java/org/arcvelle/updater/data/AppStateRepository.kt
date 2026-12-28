@@ -15,8 +15,6 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import org.arcvelle.updater.deviceinfo.DeviceInfoUtils
-import kotlin.time.Duration.Companion.seconds
 
 private const val APP_STATE_DATASTORE_NAME = "app_state"
 
@@ -35,8 +33,7 @@ class AppStateRepository(context: Context) {
     private val appState = context.applicationContext.appStatePreferencesDataStore
 
     val lastCheckedTimestampFlow: Flow<Long> = appState.data.map { preferences ->
-        preferences[AppStatePreferencesKeys.LAST_CHECKED_TIMESTAMP]
-            ?: DeviceInfoUtils.buildDateTimestamp.seconds.inWholeMilliseconds
+        preferences[AppStatePreferencesKeys.LAST_CHECKED_TIMESTAMP] ?: 0L
     }
 
     suspend fun setLastCheckedTimestamp(timestamp: Long) {

@@ -93,6 +93,10 @@
     <string name="menu_export_update">Export update</string>
     <string name="menu_changelog_url" translatable="false">https://raw.githubusercontent.com/ArcvelleOS/OTA/vertex/<xliff:g id="device">%1$s</xliff:g>/changelog.txt</string>
     <string name="arcvelle_changes_title">What’s new</string>
+    <string name="arcvelle_no_checks">No update checks yet</string>
+    <string name="arcvelle_changes_saved">Couldn’t refresh. Showing a saved copy from %1$s.</string>
+    <string name="arcvelle_changes_close">Close</string>
+    <string name="arcvelle_changes_loading">Loading release notes…</string>
     <string name="arcvelle_changes_error">Couldn’t load the changelog. Check your connection and try again.</string>
     <string name="arcvelle_retry">Try again</string>
     <string name="arcvelle_no_browser">No browser available</string>
@@ -195,8 +199,8 @@
     <string name="local_update_import_success_message">Build date: <xliff:g id="build_date" example="Apr 27">%1$s</xliff:g>\n\nTap the imported update to view available actions.</string>
     <string name="local_update_import_failure">Check your connection and choose a published update for this device and build type</string>
     <string name="local_update_name">Local update</string>
-    <string name="vanilla_addon_restore">Updater will keep your installed Google apps or microG. If they can’t be restored, the update will stop before switching slots. You can then install the vanilla update and your add-on ZIP in recovery.</string>
-    <string name="vanilla_addon_install">This vanilla update replaces Google apps or microG flashed separately. Have your compatible add-on ZIP ready. When the update finishes, restart to recovery and flash the ZIP on the updated slot before starting Android.</string>
+    <string name="vanilla_addon_restore">%1$s\n\nUpdater will try to keep your Google apps or microG. If they can’t be restored, the update will stop before switching slots. You can then install the vanilla update and your add-on ZIP in recovery.</string>
+    <string name="vanilla_addon_install">%1$s\n\nThis vanilla update replaces Google apps or microG flashed separately. Have your compatible add-on ZIP ready. When the update finishes, restart to recovery and flash the ZIP on the updated slot before starting Android.</string>
     <string name="vanilla_addon_manual">This device needs a manual update. Export the verified vanilla ZIP, then install it and your compatible add-on in recovery before starting Android.</string>
     <string name="reboot_to_recovery">Restart to recovery</string>
     <string name="vanilla_addon_ready">Flash your Google apps or microG ZIP on the updated slot in recovery before starting Android.</string>
