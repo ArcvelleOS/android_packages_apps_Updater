@@ -62,7 +62,7 @@ class UpdateItemStateMapper(
             else -> null
         }
 
-        val buttonActions = when (state.phase) {
+        val buttonActions = when (state.actionPhase) {
             UpdateOperationPhase.DOWNLOADING -> ActionButtons(
                 primary = action(UpdateActionType.PAUSE_DOWNLOAD),
                 secondary = action(UpdateActionType.CANCEL_DOWNLOAD),

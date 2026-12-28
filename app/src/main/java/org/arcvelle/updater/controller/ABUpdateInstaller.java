@@ -139,15 +139,23 @@ class ABUpdateInstaller {
             if (errorCode != UpdateEngine.ErrorCodeConstants.SUCCESS && mDownloadId != null) {
                 if (!hasActiveInstall()) return;
                 Update update = mUpdaterController.getUpdate(mDownloadId);
+                // Postinstall errors can also come from the ROM itself. Only offer
+                // add-on guidance for a restore requested by this installation.
+                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
+                boolean restoreRequested = mDownloadId.equals(
+                        prefs.getString(Constants.PREF_RESTORE_ADDONS_ID, null));
                 installationDone(false);
                 if (update == null) return;
                 if (errorCode != USER_CANCELLED) {
                     Log.e(TAG, "Update engine failed with error " + errorCode);
                 }
+                boolean addonPostinstall = restoreRequested
+                        && errorCode == UpdateEngine.ErrorCodeConstants.POST_INSTALL_RUNNER_ERROR;
                 mUpdaterController.setUpdate(mDownloadId, update.toBuilder()
                         .setFinalizing(false)
                         .setInstallProgress(0)
                         .setStatus(errorCode == USER_CANCELLED ? UpdateStatus.INSTALLATION_CANCELLED
+                                : addonPostinstall ? UpdateStatus.ADDON_INSTALLATION_FAILED
                                 : UpdateStatus.INSTALLATION_FAILED)
                         .build());
                 mUpdaterController.notifyUpdateChange(mDownloadId);

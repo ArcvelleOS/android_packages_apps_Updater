@@ -28,11 +28,13 @@ enum class UpdateOperationPhase(
     FINALIZING(R.string.finalizing_package),
     INSTALLATION_SUSPENDED(R.string.installation_suspended_notification),
     INSTALLATION_FAILED(R.string.update_failed_notification),
+    ADDON_INSTALLATION_FAILED(R.string.vanilla_addon_failed),
     WAITING_FOR_REBOOT(R.string.installing_update_finished),
 }
 
 data class UpdateOperationState(
     val phase: UpdateOperationPhase,
+    val actionPhase: UpdateOperationPhase,
     val isBusy: Boolean,
     val isFullyDownloaded: Boolean,
     val installBlockedReason: InstallUtils.BlockedReason,
@@ -94,11 +96,23 @@ data class UpdateOperationState(
                     }
 
                 status == UpdateStatus.INSTALLATION_SUSPENDED -> UpdateOperationPhase.INSTALLATION_SUSPENDED
+                status == UpdateStatus.ADDON_INSTALLATION_FAILED ->
+                    UpdateOperationPhase.ADDON_INSTALLATION_FAILED
                 status == UpdateStatus.INSTALLATION_FAILED -> UpdateOperationPhase.INSTALLATION_FAILED
 
                 else -> UpdateOperationPhase.IDLE
             }
-            val canDelete = phase == UpdateOperationPhase.VERIFIED ||
+            // Keep the failure visible while allowing retry and export of the
+            // original verified file. A failed install is not a failed download.
+            val failed = phase == UpdateOperationPhase.INSTALLATION_FAILED ||
+                    phase == UpdateOperationPhase.ADDON_INSTALLATION_FAILED
+            val actionPhase = if (failed && update.hasVerifiedPackage() &&
+                    update.fileSize > 0 && update.file?.length() == update.fileSize) {
+                UpdateOperationPhase.VERIFIED
+            } else {
+                phase
+            }
+            val canDelete = actionPhase == UpdateOperationPhase.VERIFIED ||
                     phase == UpdateOperationPhase.VERIFICATION_FAILED
             val installBlockedReason = InstallUtils.getBlockedReason(update)
             val isLocal = downloadId == Update.LOCAL_ID
@@ -106,11 +120,12 @@ data class UpdateOperationState(
 
             return UpdateOperationState(
                 phase = phase,
+                actionPhase = actionPhase,
                 isBusy = controller.isBusy,
                 isFullyDownloaded = isLocal || isFullyDownloaded,
                 installBlockedReason = installBlockedReason,
                 canInstall = installBlockedReason == InstallUtils.BlockedReason.NONE,
-                canExport = phase == UpdateOperationPhase.VERIFIED && !isLocal,
+                canExport = actionPhase == UpdateOperationPhase.VERIFIED && !isLocal,
                 canDelete = canDelete,
             )
         }

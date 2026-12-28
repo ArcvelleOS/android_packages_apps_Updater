@@ -441,12 +441,16 @@ public class UpdaterService extends Service {
                 tryStopSelf();
                 break;
             }
+            case ADDON_INSTALLATION_FAILED:
             case INSTALLATION_FAILED: {
                 stopForeground(STOP_FOREGROUND_DETACH);
                 mNotificationBuilder.setStyle(null);
                 mNotificationBuilder.setSmallIcon(android.R.drawable.stat_sys_warning);
                 mNotificationBuilder.setProgress(0, 0, false);
-                String text = getString(R.string.installing_update_error);
+                mNotificationBuilder.mActions.clear();
+                String text = getString(update.getStatus() == UpdateStatus.ADDON_INSTALLATION_FAILED
+                        ? R.string.vanilla_addon_failed : R.string.installing_update_error);
+                mNotificationBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(text));
                 mNotificationBuilder.setContentText(text);
                 mNotificationBuilder.setTicker(text);
                 mNotificationBuilder.setOngoing(false);

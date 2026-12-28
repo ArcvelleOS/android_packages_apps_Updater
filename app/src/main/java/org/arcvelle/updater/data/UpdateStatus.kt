@@ -52,7 +52,11 @@ enum class UpdateStatus(val persistentStatus: Int) {
     INSTALLING(2),
     INSTALLATION_FAILED(2),
     INSTALLATION_CANCELLED(2),
-    INSTALLATION_SUSPENDED(2);
+    INSTALLATION_SUSPENDED(2),
+    ADDON_INSTALLATION_FAILED(2);
+
+    val isInstallFailure: Boolean
+        get() = this == INSTALLATION_FAILED || this == ADDON_INSTALLATION_FAILED
 
     /** True for statuses where an operation is actively in progress. */
     val isInProgress: Boolean
@@ -72,6 +76,7 @@ enum class UpdateStatus(val persistentStatus: Int) {
     fun hasVerifiedPackage(): Boolean = when (this) {
         VERIFIED,
         INSTALLATION_FAILED,
+        ADDON_INSTALLATION_FAILED,
         INSTALLATION_CANCELLED -> true
 
         else -> false

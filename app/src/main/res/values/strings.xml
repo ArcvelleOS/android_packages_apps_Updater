@@ -203,7 +203,8 @@
     <string name="local_update_import_failure">Check your connection and choose a published update for this device and build type</string>
     <string name="local_update_name">Local update</string>
     <string name="vanilla_addon_restore">%1$s\n\nUpdater will try to keep your Google apps or microG. If they can’t be restored, the update will stop before switching slots. You can then install the vanilla update and your add-on ZIP in recovery.</string>
-    <string name="vanilla_addon_install">%1$s\n\nThis vanilla update replaces Google apps or microG flashed separately. Have your compatible add-on ZIP ready. When the update finishes, restart to recovery and flash the ZIP on the updated slot before starting Android.</string>
+    <string name="vanilla_addon_install">%1$s\n\nAutomatic restore is unavailable. Make sure your recovery can install your Google apps or microG ZIP before continuing. After the update, restart to recovery and flash the add-on on the updated slot before starting Android.</string>
+    <string name="vanilla_addon_failed">Update stopped before switching slots. Try again or install the vanilla update and your Google apps or microG ZIP together in recovery.</string>
     <string name="vanilla_addon_manual">This device needs a manual update. Export the verified vanilla ZIP, then install it and your compatible add-on in recovery before starting Android.</string>
     <string name="reboot_to_recovery">Restart to recovery</string>
     <string name="vanilla_addon_ready">Flash your Google apps or microG ZIP on the updated slot in recovery before starting Android.</string>

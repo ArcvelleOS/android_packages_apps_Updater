@@ -433,7 +433,7 @@ private fun getTitleForUpdateStatus(updates: List<Update>): String = when {
     updates.any { it.status == UpdateStatus.UPDATED_NEED_REBOOT } ->
         stringResource(R.string.installing_update_finished)
 
-    updates.any { it.status == UpdateStatus.INSTALLATION_FAILED } ->
+    updates.any { it.status.isInstallFailure } ->
         stringResource(R.string.installing_update_error)
 
     updates.any {
