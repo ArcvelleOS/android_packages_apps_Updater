@@ -66,10 +66,12 @@ object ReleaseChannel {
 
     private fun verifyMetadata(file: File, timestamp: Long) {
         val metadata = OtaMetadataParser(file)
-        if (metadata.timestamp != timestamp || timestamp <= BuildInfo.buildDateTimestamp ||
-            metadata.sdkLevel != BuildInfo.sdkLevel || metadata.isABUpdate != BuildInfo.isABDevice ||
-            BuildInfo.device !in metadata.devices) {
-            throw IOException("Incompatible OTA package")
+        when {
+            metadata.timestamp != timestamp -> throw IOException("OTA timestamp differs from feed")
+            timestamp <= BuildInfo.buildDateTimestamp -> throw IOException("OTA is not newer")
+            metadata.sdkLevel != BuildInfo.sdkLevel -> throw IOException("Incompatible OTA SDK")
+            metadata.isABUpdate != BuildInfo.isABDevice -> throw IOException("Incompatible OTA type")
+            BuildInfo.device !in metadata.devices -> throw IOException("Incompatible OTA device")
         }
     }
 

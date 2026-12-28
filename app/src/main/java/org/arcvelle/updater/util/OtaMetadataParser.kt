@@ -26,9 +26,13 @@ class OtaMetadataParser @Throws(IOException::class) constructor(file: File) {
             else -> throw IOException("Unsupported OTA type: ${metadata.type}")
         }
 
-        devices = metadata.precondition.device.toList()
-        val postcondition = metadata.postcondition
-        sdkLevel = postcondition.sdkLevel.toInt()
+        // OTA generators may put several device aliases in a single repeated field.
+        devices = metadata.precondition?.device.orEmpty()
+            .flatMap { it.split('|') }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        val postcondition = metadata.postcondition ?: throw IOException("Missing OTA target")
+        sdkLevel = postcondition.sdkLevel.toIntOrNull() ?: throw IOException("Invalid OTA SDK")
         securityPatchLevel = postcondition.securityPatchLevel
         timestamp = postcondition.timestamp
     }
