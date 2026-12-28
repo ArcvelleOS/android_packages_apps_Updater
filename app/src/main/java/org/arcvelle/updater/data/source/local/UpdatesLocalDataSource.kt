@@ -20,7 +20,12 @@ class UpdatesLocalDataSource(private val updateDao: UpdateDao) {
         updateDao.insertOrReplace(update.toEntity())
     }
 
+    fun mergeRelease(update: Update) = updateDao.mergeRelease(update.toEntity())
+
     fun removeUpdate(downloadId: String) = updateDao.delete(downloadId)
+
+    fun clearDownload(downloadId: String) =
+        updateDao.clearDownload(downloadId, UpdateStatus.VERIFICATION_FAILED.persistentStatus)
 
     fun changeStatus(downloadId: String, status: UpdateStatus) =
         updateDao.changeStatus(downloadId, status.persistentStatus)

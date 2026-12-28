@@ -206,11 +206,14 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
     }
 
     private void handleDownloadStatusChange(String downloadId) {
-        if (Update.LOCAL_ID.equals(downloadId)) {
+        if (downloadId == null || Update.LOCAL_ID.equals(downloadId) || mUpdaterService == null) {
             return;
         }
 
         Update update = mUpdaterService.getUpdaterController().getUpdate(downloadId);
+        if (update == null) {
+            return;
+        }
         switch (update.getStatus()) {
             case PAUSED_ERROR:
                 showToast(R.string.snack_download_failed, Toast.LENGTH_LONG);

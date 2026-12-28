@@ -46,6 +46,7 @@ public interface DownloadClient {
     final class Builder {
         private String mUrl;
         private File mDestination;
+        private long mExpectedSize;
         private DownloadClient.DownloadCallback mCallback;
         private DownloadClient.ProgressListener mProgressListener;
         private boolean mUseDuplicateLinks;
@@ -59,11 +60,16 @@ public interface DownloadClient {
                 throw new IllegalStateException("No download callback defined");
             }
             return new HttpURLConnectionClient(mUrl, mDestination, mProgressListener, mCallback,
-                    mUseDuplicateLinks);
+                    mUseDuplicateLinks, mExpectedSize);
         }
 
         public Builder setUrl(String url) {
             mUrl = url;
+            return this;
+        }
+
+        public Builder setExpectedSize(long expectedSize) {
+            mExpectedSize = expectedSize;
             return this;
         }
 

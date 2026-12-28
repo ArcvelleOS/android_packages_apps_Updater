@@ -23,9 +23,9 @@ import org.arcvelle.updater.misc.Utils;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -51,7 +51,7 @@ public class UpdaterController {
     private final File mDownloadRoot;
 
     private int mActiveDownloads = 0;
-    private final Set<String> mVerifyingUpdates = new HashSet<>();
+    private final Set<String> mVerifyingUpdates = ConcurrentHashMap.newKeySet();
 
     public static synchronized UpdaterController getInstance(Context context) {
         if (sUpdaterController == null) {
@@ -155,24 +155,11 @@ public class UpdaterController {
                 }
                 final Update newUpdate;
                 synchronized (entry) {
-                    final Update update = entry.mUpdate;
-                    Update.Builder builder = update.toBuilder();
-                    String contentLength = headers.get("Content-Length");
-                    if (contentLength != null) {
-                        try {
-                            long size = Long.parseLong(contentLength);
-                            if (update.getFileSize() < size) {
-                                builder.setFileSize(size);
-                            }
-                        } catch (NumberFormatException e) {
-                            Log.e(TAG, "Could not get content-length");
-                        }
-                    }
-                    builder.setStatus(UpdateStatus.DOWNLOADING);
-                    newUpdate = builder.build();
+                    newUpdate = entry.mUpdate.withStatus(UpdateStatus.DOWNLOADING);
                     entry.mUpdate = newUpdate;
                 }
-                new Thread(() -> mUpdatesLocalDataSource.addUpdate(newUpdate)).start();
+                // This callback runs on the download thread. Persist before verification starts.
+                mUpdatesLocalDataSource.addUpdate(newUpdate);
                 notifyUpdateChange(downloadId);
             }
 
@@ -236,7 +223,7 @@ public class UpdaterController {
                 }
                 final long now = SystemClock.elapsedRealtime();
                 int progress = Math.round(bytesRead * 100f / contentLength);
-                if (progress != mProgress || mLastUpdate - now > MAX_REPORT_INTERVAL_MS) {
+                if (progress != mProgress || now - mLastUpdate > MAX_REPORT_INTERVAL_MS) {
                     mProgress = progress;
                     mLastUpdate = now;
                     synchronized (entry) {
@@ -254,27 +241,44 @@ public class UpdaterController {
 
     @SuppressLint("SetWorldReadable")
     private void verifyUpdateAsync(final String downloadId) {
-        mVerifyingUpdates.add(downloadId);
+        if (!mVerifyingUpdates.add(downloadId)) {
+            return;
+        }
         new Thread(() -> {
-            DownloadEntry entry = mDownloads.get(downloadId);
-            if (entry != null) {
+            try {
+                DownloadEntry entry = mDownloads.get(downloadId);
+                if (entry == null) {
+                    return;
+                }
                 Update update = entry.mUpdate;
                 File file = update.getFile();
-                if (file.exists() && verifyPackage(file, update)) {
-                    file.setReadable(true, false);
-                    synchronized (entry) {
-                        entry.mUpdate = entry.mUpdate.withStatus(UpdateStatus.VERIFIED);
+                boolean verified = file != null && file.isFile() && verifyPackage(file, update);
+                synchronized (entry) {
+                    if (mDownloads.get(downloadId) != entry
+                            || entry.mUpdate.getStatus() != UpdateStatus.VERIFYING
+                            || !Objects.equals(file, entry.mUpdate.getFile())) {
+                        return;
                     }
-                    mUpdatesLocalDataSource.changeStatus(downloadId, UpdateStatus.VERIFIED);
-                } else {
-                    mUpdatesLocalDataSource.removeUpdate(downloadId);
-                    synchronized (entry) {
+                    if (verified) {
+                        file.setReadable(true, false);
+                        entry.mUpdate = entry.mUpdate.withStatus(UpdateStatus.VERIFIED);
+                    } else {
                         entry.mUpdate = entry.mUpdate.toBuilder()
+                                .setFile(null)
                                 .setProgress(0)
+                                .setSpeed(0)
+                                .setEta(0)
                                 .setStatus(UpdateStatus.VERIFICATION_FAILED)
                                 .build();
                     }
                 }
+                if (verified) {
+                    mUpdatesLocalDataSource.changeStatus(downloadId, UpdateStatus.VERIFIED);
+                } else {
+                    // Keep the release in the list without bringing back a withdrawn update.
+                    mUpdatesLocalDataSource.clearDownload(downloadId);
+                }
+            } finally {
                 mVerifyingUpdates.remove(downloadId);
                 notifyUpdateChange(downloadId);
             }
@@ -392,6 +396,9 @@ public class UpdaterController {
 
     @SuppressLint("WakelockTimeout")
     public void startDownload(String downloadId) {
+        if (isVerifyingUpdate(downloadId)) {
+            return;
+        }
         Log.d(TAG, "Starting " + downloadId);
         if (!mDownloads.containsKey(downloadId) || isDownloading(downloadId)) {
             return;
@@ -414,6 +421,7 @@ public class UpdaterController {
             downloadClient = new DownloadClient.Builder()
                     .setUrl(entry.mUpdate.getDownloadUrl())
                     .setDestination(entry.mUpdate.getFile())
+                    .setExpectedSize(update.getFileSize())
                     .setDownloadCallback(getDownloadCallback(downloadId))
                     .setProgressListener(getProgressListener(downloadId))
                     .setUseDuplicateLinks(true)
@@ -427,12 +435,15 @@ public class UpdaterController {
         addDownloadClient(entry, downloadClient);
         entry.mUpdate = entry.mUpdate.withStatus(UpdateStatus.STARTING);
         notifyUpdateChange(downloadId);
-        downloadClient.start();
         mWakeLock.acquire();
+        downloadClient.start();
     }
 
     @SuppressLint("WakelockTimeout")
     public void resumeDownload(String downloadId) {
+        if (isVerifyingUpdate(downloadId)) {
+            return;
+        }
         Log.d(TAG, "Resuming " + downloadId);
         if (!mDownloads.containsKey(downloadId) || isDownloading(downloadId)) {
             return;
@@ -446,9 +457,8 @@ public class UpdaterController {
         Update update = entry.mUpdate;
         File file = update.getFile();
         if (file == null || !file.exists()) {
-            Log.e(TAG, "The destination file of " + downloadId + " doesn't exist, can't resume");
-            entry.mUpdate = entry.mUpdate.withStatus(UpdateStatus.PAUSED_ERROR);
-            notifyUpdateChange(downloadId);
+            // A connection failure before the first byte leaves nothing to resume.
+            startDownload(downloadId);
             return;
         }
         if (isFullyDownloaded(update)) {
@@ -462,6 +472,7 @@ public class UpdaterController {
                 downloadClient = new DownloadClient.Builder()
                         .setUrl(update.getDownloadUrl())
                         .setDestination(update.getFile())
+                        .setExpectedSize(update.getFileSize())
                         .setDownloadCallback(getDownloadCallback(downloadId))
                         .setProgressListener(getProgressListener(downloadId))
                         .setUseDuplicateLinks(true)
@@ -475,8 +486,8 @@ public class UpdaterController {
             addDownloadClient(entry, downloadClient);
             entry.mUpdate = entry.mUpdate.withStatus(UpdateStatus.STARTING);
             notifyUpdateChange(downloadId);
-            downloadClient.resume();
             mWakeLock.acquire();
+            downloadClient.resume();
         }
     }
 

@@ -31,6 +31,7 @@ public class HttpURLConnectionClient implements DownloadClient {
     private HttpURLConnection mClient;
 
     private final File mDestination;
+    private final long mExpectedSize;
     private final DownloadClient.ProgressListener mProgressListener;
     private final DownloadClient.DownloadCallback mCallback;
     private final boolean mUseDuplicateLinks;
@@ -48,7 +49,8 @@ public class HttpURLConnectionClient implements DownloadClient {
     HttpURLConnectionClient(String url, File destination,
             DownloadClient.ProgressListener progressListener,
             DownloadClient.DownloadCallback callback,
-            boolean useDuplicateLinks) throws IOException {
+            boolean useDuplicateLinks, long expectedSize) throws IOException {
+        mExpectedSize = expectedSize;
         mClient = (HttpURLConnection) new URL(url).openConnection();
         mDestination = destination;
         mProgressListener = progressListener;
@@ -89,9 +91,7 @@ public class HttpURLConnectionClient implements DownloadClient {
             mCallback.onFailure(false);
             return;
         }
-        long offset = mDestination.length();
-        mClient.setRequestProperty("Range", "bytes=" + offset + "-");
-        downloadFileInternalCommon(true);
+        downloadFileInternalCommon(mDestination.length() > 0);
     }
 
     private void downloadFileInternalCommon(boolean resume) {
@@ -128,9 +128,11 @@ public class HttpURLConnectionClient implements DownloadClient {
         private double mLastEta = -1;
 
         private final boolean mResume;
+        private final long mOffset;
 
         private DownloadThread(boolean resume) {
             mResume = resume;
+            mOffset = resume ? mDestination.length() : 0;
         }
 
         private void calculateSpeed(boolean justResumed) {
@@ -190,11 +192,15 @@ public class HttpURLConnectionClient implements DownloadClient {
         }
 
         private void changeClientUrl(URL newUrl) throws IOException {
-            String range = mClient.getRequestProperty("Range");
             mClient.disconnect();
             mClient = (HttpURLConnection) newUrl.openConnection();
-            if (range != null) {
-                mClient.setRequestProperty("Range", range);
+            setRequestHeaders();
+        }
+
+        private void setRequestHeaders() {
+            mClient.setRequestProperty("Accept-Encoding", "identity");
+            if (mResume) {
+                mClient.setRequestProperty("Range", "bytes=" + mOffset + "-");
             }
         }
 
@@ -272,6 +278,7 @@ public class HttpURLConnectionClient implements DownloadClient {
         public void run() {
             boolean justResumed = false;
             try {
+                setRequestHeaders();
                 mClient.setInstanceFollowRedirects(!mUseDuplicateLinks);
                 mClient.connect();
                 int responseCode = mClient.getResponseCode();
@@ -281,26 +288,42 @@ public class HttpURLConnectionClient implements DownloadClient {
                     responseCode = mClient.getResponseCode();
                 }
 
-                mCallback.onResponse(new Headers());
-
-                if (mResume && isPartialContentCode(responseCode)) {
+                if (mExpectedSize <= 0) {
+                    throw new IOException("Missing update size");
+                }
+                if (mResume) {
+                    String expected = "bytes " + mOffset + "-" + (mExpectedSize - 1)
+                            + "/" + mExpectedSize;
+                    if (!isPartialContentCode(responseCode) || mDestination.length() != mOffset
+                            || !expected.equals(mClient.getHeaderField("Content-Range"))) {
+                        throw new IOException("Mirror did not return the requested OTA range");
+                    }
                     justResumed = true;
-                    mTotalBytesRead = mDestination.length();
-                    Log.d(TAG, "The server fulfilled the partial content request");
-                } else if (mResume || !isSuccessCode(responseCode)) {
-                    Log.e(TAG, "The server replied with code " + responseCode);
-                    mCallback.onFailure(isInterrupted());
+                    mTotalBytesRead = mOffset;
+                } else if (responseCode != HttpURLConnection.HTTP_OK) {
+                    throw new IOException("Unexpected download response: " + responseCode);
+                }
+                long length = mClient.getContentLengthLong();
+                if (length >= 0 && length != mExpectedSize - mOffset) {
+                    throw new IOException("Unexpected OTA response length");
+                }
+                if (isInterrupted()) {
+                    mCallback.onFailure(true);
                     return;
                 }
+                mCallback.onResponse(new Headers());
 
                 try (
                         InputStream inputStream = mClient.getInputStream();
                         OutputStream outputStream = new FileOutputStream(mDestination, mResume)
                 ) {
-                    mTotalBytes = mClient.getContentLengthLong() + mTotalBytesRead;
+                    mTotalBytes = mExpectedSize;
                     byte[] b = new byte[CHUNK_SIZE];
                     int count;
                     while (!isInterrupted() && (count = inputStream.read(b)) > 0) {
+                        if (count > mTotalBytes - mTotalBytesRead) {
+                            throw new IOException("OTA response exceeds the release size");
+                        }
                         outputStream.write(b, 0, count);
                         mTotalBytesRead += count;
                         calculateSpeed(justResumed);
@@ -315,12 +338,14 @@ public class HttpURLConnectionClient implements DownloadClient {
                     }
 
                     outputStream.flush();
-
-                    if (isInterrupted()) {
-                        mCallback.onFailure(true);
-                    } else {
-                        mCallback.onSuccess();
-                    }
+                }
+                if (isInterrupted()) {
+                    mCallback.onFailure(true);
+                } else if (mTotalBytesRead != mTotalBytes) {
+                    // Retain the partial file for a range request instead of verifying a short ZIP.
+                    mCallback.onFailure(false);
+                } else {
+                    mCallback.onSuccess();
                 }
             } catch (IOException e) {
                 Log.e(TAG, "Error downloading file", e);

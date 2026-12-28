@@ -61,17 +61,7 @@ class UpdatesRepository(
         }
 
         withContext(Dispatchers.IO) {
-            // Merge local state into each network update and upsert into the DB.
-            // Room's observeUpdates() Flow will emit automatically if anything changed.
-            networkUpdates.forEach { networkUpdate ->
-                val local = localUpdates[networkUpdate.downloadId]
-                val update = if (local != null && local.status.persistentStatus > 0) {
-                    networkUpdate.copy(status = local.status, file = local.file)
-                } else {
-                    networkUpdate
-                }
-                localDataSource.addUpdate(update)
-            }
+            networkUpdates.forEach(localDataSource::mergeRelease)
 
             // Delete temp files and DB entries for updates no longer advertised by the server.
             localUpdates.values.filter {
