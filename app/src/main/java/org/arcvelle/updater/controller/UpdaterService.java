@@ -462,8 +462,7 @@ public class UpdaterService extends Service {
             }
             case INSTALLATION_SUSPENDED: {
                 stopForeground(STOP_FOREGROUND_DETACH);
-                // In case we pause before the first progress update
-                mNotificationBuilder.setProgress(100, update.getProgress(), false);
+                mNotificationBuilder.setProgress(100, update.getInstallProgress(), false);
                 mNotificationBuilder.mActions.clear();
                 String text = getString(R.string.installation_suspended_notification);
                 mNotificationStyle.bigText(text);
