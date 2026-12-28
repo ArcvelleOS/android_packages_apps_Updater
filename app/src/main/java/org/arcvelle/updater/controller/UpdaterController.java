@@ -326,10 +326,23 @@ public class UpdaterController {
         return addUpdate(update, true);
     }
 
-    public void addLocalUpdate(Update update) {
+    public synchronized void addLocalUpdate(Update update) throws IOException {
+        if (!Update.LOCAL_ID.equals(update.getDownloadId()) || !update.hasVerifiedPackage()
+                || isInstallingUpdate()) {
+            throw new IOException("Cannot replace the local update");
+        }
         Update localUpdate = update.withAvailableOnline(false);
-        mDownloads.put(localUpdate.getDownloadId(), new DownloadEntry(localUpdate));
+        // Keep the last verified package until the new file and database entry are ready.
         mUpdatesLocalDataSource.addUpdate(localUpdate);
+        DownloadEntry old = mDownloads.put(Update.LOCAL_ID, new DownloadEntry(localUpdate));
+        if (old != null) {
+            File previous = old.mUpdate.getFile();
+            if (previous != null && mDownloadRoot.equals(previous.getParentFile())
+                    && !previous.equals(localUpdate.getFile()) && previous.exists()
+                    && !previous.delete()) {
+                Log.w(TAG, "Could not remove the previous local package");
+            }
+        }
     }
 
     public boolean addUpdate(final Update updateInfo, boolean availableOnline) {

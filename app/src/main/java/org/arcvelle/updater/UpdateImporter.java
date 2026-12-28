@@ -19,7 +19,7 @@ import org.arcvelle.updater.misc.Utils;
 import org.arcvelle.updater.util.OtaMetadataParser;
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
@@ -27,7 +27,6 @@ public class UpdateImporter {
     private static final int REQUEST_PICK = 9061;
     private static final String TAG = "UpdateImporter";
     private static final String MIME_ZIP = "application/zip";
-    private static final String FILE_NAME = "localUpdate.zip";
 
     private final Activity activity;
     private final Callbacks callbacks;
@@ -40,7 +39,7 @@ public class UpdateImporter {
     }
 
     public void stopImport() {
-        if (workingThread != null && workingThread.isAlive()) {
+        if (workingThread != null) {
             workingThread.interrupt();
             workingThread = null;
         }
@@ -58,67 +57,67 @@ public class UpdateImporter {
             return false;
         }
 
-        return onPicked(data.getData());
-    }
-
-    @SuppressWarnings("ResultOfMethodCallIgnored")
-    private boolean onPicked(Uri uri) {
-        callbacks.onImportStarted();
-
-        workingThread = new Thread(() -> {
-            File importedFile = null;
-            try {
-                importedFile = importFile(uri);
-                verifyPackage(importedFile);
-
-                final Update update = buildLocalUpdate(importedFile);
-                addUpdate(update);
-                activity.runOnUiThread(() -> callbacks.onImportCompleted(update));
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to import update package", e);
-                // Do not store invalid update
-                if (importedFile != null) {
-                    importedFile.delete();
-                }
-
-                activity.runOnUiThread(() -> callbacks.onImportCompleted(null));
-            }
-        });
-        workingThread.start();
+        if (data == null || data.getData() == null) {
+            callbacks.onImportCompleted(null);
+            return true;
+        }
+        onPicked(data.getData());
         return true;
     }
 
     @SuppressLint("SetWorldReadable")
-    @SuppressWarnings("ResultOfMethodCallIgnored")
-    private File importFile(Uri uri) throws IOException {
-        final ParcelFileDescriptor parcelDescriptor = activity.getContentResolver()
-                .openFileDescriptor(uri, "r");
-        if (parcelDescriptor == null) {
-            throw new IOException("Failed to obtain fileDescriptor");
+    private void onPicked(Uri uri) {
+        stopImport();
+        callbacks.onImportStarted();
+        workingThread = new Thread(() -> {
+            final Thread worker = Thread.currentThread();
+            File staged = null;
+            Update result = null;
+            try {
+                File directory = Utils.getDownloadPath(activity);
+                staged = File.createTempFile("localUpdate-", ".zip", directory);
+                copyPackage(uri, staged);
+                if (worker.isInterrupted()) return;
+                verifyPackage(staged);
+                if (worker.isInterrupted()) return;
+                if (!staged.setReadable(true, false)) {
+                    throw new IOException("Cannot make the verified package available");
+                }
+                Update update = buildLocalUpdate(staged);
+                UpdaterController.getInstance(activity).addLocalUpdate(update);
+                staged = null;
+                result = update;
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to import update package", e);
+            } finally {
+                if (staged != null && !staged.delete()) {
+                    Log.w(TAG, "Could not remove incomplete import");
+                }
+            }
+            final Update imported = result;
+            activity.runOnUiThread(() -> {
+                if (workingThread != worker) return;
+                workingThread = null;
+                callbacks.onImportCompleted(imported);
+            });
+        });
+        workingThread.start();
+    }
+
+    private void copyPackage(Uri uri, File staged) throws IOException {
+        ParcelFileDescriptor descriptor = activity.getContentResolver().openFileDescriptor(uri, "r");
+        if (descriptor == null) {
+            throw new IOException("Could not open update");
         }
-
-        final FileInputStream iStream = new FileInputStream(parcelDescriptor
-                .getFileDescriptor());
-        final File downloadDir = Utils.getDownloadPath(activity);
-        final File outFile = new File(downloadDir, FILE_NAME);
-        if (outFile.exists()) {
-            outFile.delete();
+        try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(descriptor);
+                FileOutputStream output = new FileOutputStream(staged)) {
+            byte[] buffer = new byte[128 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (Thread.currentThread().isInterrupted()) return;
+                output.write(buffer, 0, count);
+            }
         }
-        final FileOutputStream oStream = new FileOutputStream(outFile);
-
-        int read;
-        final byte[] buffer = new byte[4096];
-        while ((read = iStream.read(buffer)) > 0) {
-            oStream.write(buffer, 0, read);
-        }
-        oStream.flush();
-        oStream.close();
-        iStream.close();
-        parcelDescriptor.close();
-
-        outFile.setReadable(true, false);
-
-        return outFile;
     }
 
     private Update buildLocalUpdate(File file) throws IOException {
@@ -137,25 +136,10 @@ public class UpdateImporter {
             .build();
     }
 
-    @SuppressWarnings("ResultOfMethodCallIgnored")
     private void verifyPackage(File file) throws Exception {
-        try {
-            org.arcvelle.updater.data.source.network.ReleaseChannel.verifyImport(file,
-                    new org.arcvelle.updater.data.source.network.UpdatesNetworkDataSource(activity));
-            android.os.RecoverySystem.verifyPackage(file, null, null);
-        } catch (Exception e) {
-            if (file.exists()) {
-                file.delete();
-                throw new Exception("Verification failed, file has been deleted");
-            } else {
-                throw e;
-            }
-        }
-    }
-
-    private void addUpdate(Update update) {
-        UpdaterController controller = UpdaterController.getInstance(activity);
-        controller.addLocalUpdate(update);
+        org.arcvelle.updater.data.source.network.ReleaseChannel.verifyImport(file,
+                new org.arcvelle.updater.data.source.network.UpdatesNetworkDataSource(activity));
+        android.os.RecoverySystem.verifyPackage(file, null, null);
     }
 
     public interface Callbacks {
