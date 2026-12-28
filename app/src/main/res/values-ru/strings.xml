@@ -86,7 +86,7 @@
     <string name="list_update_size">Размер обновления: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
     <string name="list_security_update">Обновление безопасности: <xliff:g id="date" example="Jan 2026">%1$s</xliff:g></string>
     <string name="list_major_android_upgrade">Большое обновление Android</string>
-    <string name="list_full_install">Полная установка: можно безопасно устанавливать поверх любой предыдущей сборки</string>
+    <string name="list_full_install">Полная установка</string>
     <string name="list_major_upgrade_recovery_install">Крупные обновления версии <xliff:g id="brand_name" example="ArcvelleOS">%1$s</xliff:g> необходимо устанавливать вручную. Для продолжения обратитесь к руководству по вашему устройству.</string>
     <string name="list_downgrade_blocked">Эта сборка старше установленной системы, поэтому ее установка невозможна.</string>
     <string name="list_download_progress_newer"><xliff:g id="filesize_without_unit" example="12.2">%1$s</xliff:g> из <xliff:g id="filesize_without_unit" example="310 MB">%2$s</xliff:g></string>

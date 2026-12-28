@@ -86,7 +86,7 @@
     <string name="list_update_size">Storleik på oppdatering: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
     <string name="list_security_update">Tryggingsoppdatering: <xliff:g id="date" example="Jan 2026">%1$s</xliff:g></string>
     <string name="list_major_android_upgrade">Større Android-oppgradering</string>
-    <string name="list_full_install">Full installasjon: Trygt å installera over alle tidlegare versjonar</string>
+    <string name="list_full_install">Full installasjon</string>
     <string name="list_major_upgrade_recovery_install">Større <xliff:g id="brand_name" example="ArcvelleOS">%1$s</xliff:g>-oppgraderingar må installerast manuelt. Sjå rettleiaren for eininga di for å halda fram.</string>
     <string name="list_downgrade_blocked">Denne versjonen er eldre enn det installerte systemet og kan ikkje installerast.</string>
     <string name="list_download_progress_newer"><xliff:g id="filesize_without_unit" example="12.2">%1$s</xliff:g> av <xliff:g id="filesize_without_unit" example="310 MB">%2$s</xliff:g></string>

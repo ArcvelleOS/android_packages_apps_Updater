@@ -87,7 +87,7 @@
     <string name="list_update_size">Mida de l\'actualització: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
     <string name="list_security_update">Actualització de seguretat: <xliff:g id="date" example="Jan 2026">%1$s</xliff:g></string>
     <string name="list_major_android_upgrade">Actualització important d\'Android</string>
-    <string name="list_full_install">Instal·lació completa: instal·lació segura sobre qualsevol compilació anterior</string>
+    <string name="list_full_install">Instal·lació completa</string>
     <string name="list_major_upgrade_recovery_install">Les actualitzacions importants de <xliff:g id="brand_name" example="ArcvelleOS">%1$s</xliff:g> s\'han d\'instal·lar manualment. Consulteu la guia del dispositiu per continuar.</string>
     <string name="list_downgrade_blocked">Aquesta compilació és anterior al sistema instal·lat i no es pot aplicar.</string>
     <string name="list_download_progress_newer"><xliff:g id="filesize_without_unit" example="12.2">%1$s</xliff:g> de <xliff:g id="filesize_without_unit" example="310 MB">%2$s</xliff:g></string>
