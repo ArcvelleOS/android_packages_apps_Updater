@@ -82,8 +82,13 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
         ) return null
         val scripts = File("/system/addon.d").list()?.filter { it.endsWith(".sh") } ?: return null
         val known = setOf("30-gapps.sh", "70-fakegapps.sh", "00-1-microg.sh")
+        // NikGapps uses priority 07 for its setup and restore pair. Leave
+        // unrelated 07 scripts on the recovery path.
         val module = Regex("""(05|09|10)-[0-9]{2,}-[a-zA-Z0-9_.+-]+\.sh""")
-        if (scripts.isEmpty() || scripts.any { it !in known && !module.matches(it) }) return null
+        val setup = Regex("""07-[0-9]{2,}-(PixelSetupWizard|(SetupWizard|GoogleRestore)(Pixel)?)\.sh""")
+        if (scripts.isEmpty() ||
+            scripts.any { it !in known && !module.matches(it) && !setup.matches(it) }
+        ) return null
 
         val paths = mutableSetOf<String>()
         val pm = context.packageManager
