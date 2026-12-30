@@ -14,9 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import com.android.settingslib.spa.widget.ui.Category
-import org.arcvelle.updater.R
 import org.arcvelle.updater.ui.CollapseBar
 import org.arcvelle.updater.updates.action.UpdateAction
 import org.arcvelle.updater.updates.state.UpdateItemState
@@ -24,23 +22,14 @@ import org.arcvelle.updater.updates.state.UpdateItemState
 @Composable
 fun UpdateList(
     items: List<UpdateItemState>,
-    isUpdatesCheckStatusVisible: Boolean,
     onAction: (UpdateAction, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (items.isEmpty()) {
-        if (!isUpdatesCheckStatusVisible) {
-            UpdateZeroStatePreference(
-                text = stringResource(R.string.updates_zero_state_title),
-                description = stringResource(R.string.updates_zero_state_description),
-            )
-        }
-        return
-    }
+    if (items.isEmpty()) return
 
     var expanded by rememberSaveable { mutableStateOf(false) }
     val newest = items.first().downloadId
-    var expandedItemIds by rememberSaveable(newest) { mutableStateOf(listOf(newest)) }
+    var expandedItemIds by rememberSaveable(newest) { mutableStateOf(emptyList<String>()) }
     val activeItems = items.filter { it.progress != null }
     val collapsedVisibleItems =
         (listOf(items.first()) + activeItems).distinctBy { it.downloadId }

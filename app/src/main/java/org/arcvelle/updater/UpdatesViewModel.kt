@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.arcvelle.updater.data.Update
+import org.arcvelle.updater.data.source.network.NotPublishedException
 import org.arcvelle.updater.updatescheck.UpdatesCheckModel
 import org.arcvelle.updater.updatescheck.UpdatesCheckState
 
@@ -34,12 +35,14 @@ class UpdatesViewModel(
         val isOnline: Boolean = true,
         val lastCheckedTimestamp: Long = 0L,
         val hasUpdateCheckFailed: Boolean = false,
+        val isNotPublished: Boolean = false,
     ) {
         val updatesCheckModel = UpdatesCheckModel(
             state = when {
                 isCheckingForUpdates -> UpdatesCheckState.Checking
                 !isOnline -> UpdatesCheckState.NoInternet
                 hasUpdateCheckFailed -> UpdatesCheckState.Error
+                isNotPublished -> UpdatesCheckState.NotPublished
                 else -> UpdatesCheckState.Idle
             },
             lastCheckedTimestamp = lastCheckedTimestamp,
@@ -88,6 +91,7 @@ class UpdatesViewModel(
                 it.copy(
                     isCheckingForUpdates = true,
                     hasUpdateCheckFailed = false,
+                    isNotPublished = false,
                 )
             }
             try {
@@ -96,6 +100,10 @@ class UpdatesViewModel(
                     appStateRepository.setLastCheckedTimestamp(fetchedAt)
                 }
                 _uiState.update { it.copy(isCheckingForUpdates = false) }
+            } catch (e: NotPublishedException) {
+                Log.i(TAG, "No updates published for this device yet")
+                appStateRepository.setLastCheckedTimestamp(System.currentTimeMillis())
+                _uiState.update { it.copy(isCheckingForUpdates = false, isNotPublished = true) }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to fetch updates", e)
                 _uiState.update {

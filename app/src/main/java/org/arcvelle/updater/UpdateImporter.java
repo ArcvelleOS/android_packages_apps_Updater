@@ -16,6 +16,7 @@ import org.arcvelle.updater.controller.UpdaterController;
 import org.arcvelle.updater.data.Update;
 import org.arcvelle.updater.data.UpdateStatus;
 import org.arcvelle.updater.misc.Utils;
+import org.arcvelle.updater.util.FileUtils;
 import org.arcvelle.updater.util.OtaMetadataParser;
 
 import java.io.File;
@@ -58,7 +59,7 @@ public class UpdateImporter {
         }
 
         if (data == null || data.getData() == null) {
-            callbacks.onImportCompleted(null);
+            callbacks.onImportCompleted(null, 0);
             return true;
         }
         onPicked(data.getData());
@@ -73,20 +74,24 @@ public class UpdateImporter {
             final Thread worker = Thread.currentThread();
             File staged = null;
             Update result = null;
+            long missingSpace = 0;
             try {
                 File directory = Utils.getDownloadPath(activity);
                 staged = File.createTempFile("localUpdate-", ".zip", directory);
-                copyPackage(uri, staged);
-                if (worker.isInterrupted()) return;
-                verifyPackage(staged);
-                if (worker.isInterrupted()) return;
-                if (!staged.setReadable(true, false)) {
-                    throw new IOException("Cannot make the verified package available");
+                missingSpace = missingSpace(uri, directory);
+                if (missingSpace <= 0) {
+                    copyPackage(uri, staged);
+                    if (worker.isInterrupted()) return;
+                    verifyPackage(staged);
+                    if (worker.isInterrupted()) return;
+                    if (!staged.setReadable(true, false)) {
+                        throw new IOException("Cannot make the verified package available");
+                    }
+                    Update update = buildLocalUpdate(staged);
+                    UpdaterController.getInstance(activity).addLocalUpdate(update);
+                    staged = null;
+                    result = update;
                 }
-                Update update = buildLocalUpdate(staged);
-                UpdaterController.getInstance(activity).addLocalUpdate(update);
-                staged = null;
-                result = update;
             } catch (Exception e) {
                 Log.e(TAG, "Failed to import update package", e);
             } finally {
@@ -95,13 +100,21 @@ public class UpdateImporter {
                 }
             }
             final Update imported = result;
+            final long missing = missingSpace;
             activity.runOnUiThread(() -> {
                 if (workingThread != worker) return;
                 workingThread = null;
-                callbacks.onImportCompleted(imported);
+                callbacks.onImportCompleted(imported, missing);
             });
         });
         workingThread.start();
+    }
+
+    private long missingSpace(Uri uri, File directory) throws IOException {
+        try (ParcelFileDescriptor file = activity.getContentResolver().openFileDescriptor(uri, "r")) {
+            return file == null ? 0
+                    : FileUtils.missingSpace(directory, Math.max(file.getStatSize(), 0));
+        }
     }
 
     private void copyPackage(Uri uri, File staged) throws IOException {
@@ -145,6 +158,6 @@ public class UpdateImporter {
     public interface Callbacks {
         void onImportStarted();
 
-        void onImportCompleted(Update update);
+        void onImportCompleted(Update update, long missingSpace);
     }
 }

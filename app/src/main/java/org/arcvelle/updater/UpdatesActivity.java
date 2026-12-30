@@ -15,6 +15,8 @@ import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.text.format.Formatter;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -102,6 +104,7 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
             importDialog.dismiss();
             importDialog = null;
             mUpdateImporter.stopImport();
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
         super.onPause();
@@ -135,6 +138,8 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
 
     @Override
     public void onImportStarted() {
+        // Leaving this screen cancels the import, so do not let it time out.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (importDialog != null && importDialog.isShowing()) {
             importDialog.dismiss();
         }
@@ -149,7 +154,8 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
     }
 
     @Override
-    public void onImportCompleted(Update update) {
+    public void onImportCompleted(Update update, long missingSpace) {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (importDialog != null) {
             importDialog.dismiss();
             importDialog = null;
@@ -158,7 +164,10 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
         if (update == null) {
             new AlertDialog.Builder(this)
                     .setTitle(R.string.local_update_import)
-                    .setMessage(R.string.local_update_import_failure)
+                    .setMessage(missingSpace > 0
+                            ? getString(R.string.not_enough_space_message,
+                                    Formatter.formatShortFileSize(this, missingSpace))
+                            : getString(R.string.local_update_import_failure))
                     .setPositiveButton(android.R.string.ok, null)
                     .show();
             return;

@@ -23,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.arcvelle.updater.UpdaterApplication
 import org.arcvelle.updater.data.CheckInterval
+import org.arcvelle.updater.data.source.network.NotPublishedException
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.toJavaDuration
 
@@ -33,10 +34,13 @@ class UpdatesCheckWorker(
     override suspend fun doWork(): Result {
         return try {
             val application = applicationContext as UpdaterApplication
-            val fetchedAt = application.updatesRepository.fetchUpdates()
+            val fetchedAt = application.updatesRepository.fetchUpdates(notify = true)
             if (fetchedAt != null) {
                 application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
             }
+            Result.success()
+        } catch (e: NotPublishedException) {
+            Log.i(TAG, "No updates published for this device yet")
             Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Update check failed", e)

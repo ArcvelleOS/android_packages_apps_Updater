@@ -18,13 +18,10 @@
          The path is relative to the root of the external storage.-->
     <string name="export_path" translatable="false">ArcvelleOS updates/</string>
 
-    <!--
-        Optional placeholders replaced at runtime:
-          {device} - Device name
-          {type} - Build type
-          {incr} - Incremental version
-    -->
-    <string name="updater_server_url" translatable="false">https://raw.githubusercontent.com/ArcvelleOS/OTA/vertex/{device}/{flavor}.json</string>
+    <!-- Where the feeds and release notes of every device are. The second address holds the same
+         files and is used when the first one cannot be reached. -->
+    <string name="ota_repository_url" translatable="false">https://raw.githubusercontent.com/ArcvelleOS/OTA/vertex/<xliff:g id="path" example="marble/gapps.json">%1$s</xliff:g></string>
+    <string name="ota_repository_fallback_url" translatable="false">https://api.github.com/repos/ArcvelleOS/OTA/contents/<xliff:g id="path" example="marble/gapps.json">%1$s</xliff:g>?ref=vertex</string>
 
     <string name="verification_failed_notification">Verification failed</string>
     <string name="verifying_download_notification">Verifying update</string>
@@ -60,8 +57,10 @@
         ]]>
     </string>
     <string name="dialog_scratch_mounted_title">Cannot install update with OverlayFS mounted</string>
+    <string name="not_enough_space_title">Not enough space</string>
+    <string name="not_enough_space_message">Free up <xliff:g id="size" example="1.2 GB">%1$s</xliff:g> of storage and try again.</string>
 
-    <string name="reboot">Reboot</string>
+    <string name="reboot">Restart</string>
 
     <string name="menu_preferences">System update preferences</string>
     <string name="preferences_summary">Sync, download and install</string>
@@ -91,16 +90,14 @@
     <string name="menu_stream_updates_summary">Install updates while downloading. Disable to save update packages for export.</string>
     <string name="menu_delete_update">Delete</string>
     <string name="menu_export_update">Export update</string>
-    <string name="menu_changelog_url" translatable="false">https://raw.githubusercontent.com/ArcvelleOS/OTA/vertex/<xliff:g id="device">%1$s</xliff:g>/changelog.txt</string>
     <string name="arcvelle_expanded">Expanded</string>
     <string name="arcvelle_collapsed">Collapsed</string>
     <string name="arcvelle_downloads">Browse builds</string>
     <string name="arcvelle_changes_title">What’s new</string>
     <string name="arcvelle_no_checks">No update checks yet</string>
     <string name="arcvelle_changes_saved">Couldn’t refresh. Showing a saved copy from %1$s.</string>
-    <string name="arcvelle_changes_close">Close</string>
-    <string name="arcvelle_changes_loading">Loading release notes…</string>
     <string name="arcvelle_changes_error">Couldn’t load the changelog. Check your connection and try again.</string>
+    <string name="arcvelle_changes_missing">No release notes for this device yet</string>
     <string name="arcvelle_retry">Try again</string>
     <string name="arcvelle_no_browser">No browser available</string>
     <string name="menu_view_downloads">View on <xliff:g id="brand_name" example="ArcvelleOS">%1$s</xliff:g> Downloads</string>
@@ -129,13 +126,24 @@
     <string name="security_update">Security update</string>
     <string name="show_changelog">What’s new</string>
     <string name="report_issues">Report issues</string>
-    <string name="report_issue_url" translatable="false">https://github.com/ArcvelleOS</string>
+    <string name="report_issues_summary">Tell us what went wrong</string>
+    <string name="report_issue_url" translatable="false">https://github.com/ArcvelleOS/OTA/issues/new</string>
     <string name="header_review_updates">Review updates and recent changes on</string>
     <string name="header_download_url" translatable="false">sourceforge.net/projects/arcvelleos</string>
     <string name="found_bug">Found a bug? Report it with our bug report guide:</string>
 
     <string name="updates_zero_state_title">No updates available</string>
     <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
+
+    <string name="hero_up_to_date">You’re up to date</string>
+    <string name="hero_not_published">No updates for this device yet</string>
+    <string name="hero_not_published_summary">New builds will appear here when they are published</string>
+    <string name="hero_offline">You’re offline</string>
+    <string name="hero_check_failed">Couldn’t check for updates</string>
+    <string name="hero_ready">Ready to restart</string>
+    <string name="hero_ready_summary">The new version starts after a restart</string>
+    <string name="more_options">More options</string>
+    <string name="action_with_size"><xliff:g id="action" example="Download">%1$s</xliff:g>, <xliff:g id="size" example="3.2 GB">%2$s</xliff:g></string>
 
     <string name="list_build_version">ArcvelleOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
     <string name="list_build_version_date">ArcvelleOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>

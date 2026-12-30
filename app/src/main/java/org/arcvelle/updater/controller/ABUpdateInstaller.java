@@ -420,7 +420,20 @@ class ABUpdateInstaller {
                 .putString(Constants.PREF_NEEDS_REBOOT_ID, needsReboot ? mDownloadId : null)
                 .remove(PREF_INSTALLING_SUSPENDED_AB_ID)
                 .remove(PREF_INSTALLING_AB_ID);
-        if (!needsReboot) editor.remove(Constants.PREF_RESTORE_ADDONS_ID);
+        if (needsReboot) {
+            // The next boot compares these to notice a fallback to the old slot. The update is
+            // unknown if the engine answers before the list is loaded.
+            Update update = mUpdaterController.getUpdate(mDownloadId);
+            editor.putLong(Constants.PREF_INSTALL_OLD_TIMESTAMP,
+                            DeviceInfoUtils.getBuildDateTimestamp())
+                    .putLong(Constants.PREF_INSTALL_NEW_TIMESTAMP,
+                            update != null ? update.getTimestamp() : 0)
+                    .remove(Constants.PREF_INSTALL_PACKAGE_PATH)
+                    .putBoolean(Constants.PREF_INSTALL_AGAIN, false)
+                    .putBoolean(Constants.PREF_INSTALL_NOTIFIED, false);
+        } else {
+            editor.remove(Constants.PREF_RESTORE_ADDONS_ID);
+        }
         editor.apply();
     }
 

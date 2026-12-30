@@ -142,6 +142,7 @@ private fun TvUpdatesList(
         UpdatesCheckState.Checking -> stringResource(R.string.checking_for_updates)
         UpdatesCheckState.NoInternet -> stringResource(R.string.check_your_internet_connection)
         UpdatesCheckState.Error -> stringResource(R.string.updates_check_failed)
+        UpdatesCheckState.NotPublished -> stringResource(R.string.hero_not_published)
         UpdatesCheckState.Idle -> remember(checkModel.lastCheckedTimestamp) {
             formatLastCheckedText(context, checkModel.lastCheckedTimestamp)
         }

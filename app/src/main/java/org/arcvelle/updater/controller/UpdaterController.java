@@ -123,7 +123,7 @@ public class UpdaterController {
     }
 
     private void tryReleaseWakelock() {
-        if (!hasActiveDownloads()) {
+        if (!hasActiveDownloads() && mVerifyingUpdates.isEmpty()) {
             mWakeLock.release();
         }
     }
@@ -239,11 +239,12 @@ public class UpdaterController {
         };
     }
 
-    @SuppressLint("SetWorldReadable")
+    @SuppressLint({"SetWorldReadable", "WakelockTimeout"})
     private void verifyUpdateAsync(final String downloadId) {
         if (!mVerifyingUpdates.add(downloadId)) {
             return;
         }
+        mWakeLock.acquire();
         new Thread(() -> {
             try {
                 DownloadEntry entry = mDownloads.get(downloadId);
@@ -281,6 +282,7 @@ public class UpdaterController {
             } finally {
                 mVerifyingUpdates.remove(downloadId);
                 notifyUpdateChange(downloadId);
+                tryReleaseWakelock();
             }
         }).start();
     }
@@ -531,7 +533,12 @@ public class UpdaterController {
             if (file != null && file.exists() && !file.delete()) {
                 Log.e(TAG, "Could not delete " + file.getAbsolutePath());
             }
-            mUpdatesLocalDataSource.removeUpdate(update.getDownloadId());
+            if (update.isAvailableOnline()) {
+                // Still offered, and forgetting it would announce it as a new release again.
+                mUpdatesLocalDataSource.clearDownload(update.getDownloadId());
+            } else {
+                mUpdatesLocalDataSource.removeUpdate(update.getDownloadId());
+            }
         }).start();
     }
 

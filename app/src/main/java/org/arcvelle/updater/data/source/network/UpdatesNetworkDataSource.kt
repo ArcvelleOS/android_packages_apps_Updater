@@ -5,23 +5,20 @@
 package org.arcvelle.updater.data.source.network
 
 import android.content.Context
+import android.util.Log
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.arcvelle.updater.R
 import org.arcvelle.updater.deviceinfo.DeviceInfoUtils
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.util.concurrent.TimeUnit
 
-class UpdatesNetworkDataSource(private val context: Context) {
-    private val serverUrl: String
-        get() {
-            if (!ReleaseChannel.enabled) throw IOException("Unsupported Arcvelle channel")
-            return context.getString(R.string.updater_server_url)
-                .replace("{device}", DeviceInfoUtils.device)
-                .replace("{flavor}", DeviceInfoUtils.flavor)
-        }
+/** This device or build type has nothing published yet. Not a network or server problem. */
+class NotPublishedException : IOException("Nothing published for this build")
 
+class UpdatesNetworkDataSource(private val context: Context) {
     private val client = OkHttpClient.Builder()
         .callTimeout(10, TimeUnit.SECONDS)
         .followRedirects(false)
@@ -30,44 +27,54 @@ class UpdatesNetworkDataSource(private val context: Context) {
     data class Changelog(val text: String, val savedAt: Long? = null)
 
     fun fetchChangelog(): Changelog {
-        if (!ReleaseChannel.enabled) throw IOException("Unsupported device")
         val cache = context.getSharedPreferences("release_notes", Context.MODE_PRIVATE)
         val key = ReleaseChannel.importChannel
         return try {
-            val text = downloadChangelog()
+            val text = download("changelog.txt").removePrefix("\uFEFF").trim()
+                .ifBlank { throw NotPublishedException() }
             cache.edit().putString(key, text).putLong("$key:time", System.currentTimeMillis()).apply()
             Changelog(text)
+        } catch (error: NotPublishedException) {
+            throw error
         } catch (error: IOException) {
             val text = cache.getString(key, null) ?: throw error
             Changelog(text, cache.getLong("$key:time", 0))
         }
     }
 
-    private fun downloadChangelog(): String {
-        val url = context.getString(R.string.menu_changelog_url, DeviceInfoUtils.device)
-        val request = Request.Builder().url(url).build()
-        return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Release notes unavailable")
-            val source = response.body?.source() ?: throw IOException("Empty response")
-            if (source.request(65537L)) throw IOException("Release notes exceed 64 KiB")
-            source.readUtf8().removePrefix("\uFEFF").trim().ifBlank { throw IOException("Empty release notes") }
+    fun fetchUpdates(): List<NetworkUpdate> =
+        Json.decodeFromString<List<NetworkUpdate>>(download("${DeviceInfoUtils.flavor}.json"))
+            .filter { ReleaseChannel.accepts(it) }
+
+    /** Reads a file of this device from the OTA repository, trying the second address if needed. */
+    private fun download(file: String): String {
+        if (!ReleaseChannel.enabled) throw IOException("Unsupported Arcvelle channel")
+        val path = "${DeviceInfoUtils.device}/$file"
+        return try {
+            get(context.getString(R.string.ota_repository_url, path))
+        } catch (error: NotPublishedException) {
+            throw error
+        } catch (error: IOException) {
+            Log.w(TAG, "Trying the second address for $path", error)
+            get(context.getString(R.string.ota_repository_fallback_url, path))
         }
     }
 
-    fun fetchUpdates(): List<NetworkUpdate> {
-        val request = Request.Builder()
-            .url(serverUrl)
+    private fun get(url: String): String {
+        val request = Request.Builder().url(url)
+            .header("Accept", "application/vnd.github.raw")
             .build()
-
-        val responseBody = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException("Unexpected HTTP status: ${response.code}")
-            }
-
-            response.body?.string() ?: throw IOException("Empty response body")
+        return client.newCall(request).execute().use { response ->
+            if (response.code == HttpURLConnection.HTTP_NOT_FOUND) throw NotPublishedException()
+            if (!response.isSuccessful) throw IOException("Unexpected HTTP status: ${response.code}")
+            val source = response.body?.source() ?: throw IOException("Empty response body")
+            if (source.request(MAX_BYTES + 1)) throw IOException("Response exceeds 64 KiB")
+            source.readUtf8()
         }
+    }
 
-        return Json.decodeFromString<List<NetworkUpdate>>(responseBody)
-            .filter { ReleaseChannel.accepts(it) }
+    private companion object {
+        const val TAG = "UpdatesNetworkDataSource"
+        const val MAX_BYTES = 64L * 1024
     }
 }

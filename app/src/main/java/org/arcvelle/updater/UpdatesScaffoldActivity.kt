@@ -11,11 +11,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,35 +29,36 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.LocalNavController
 import com.android.settingslib.spa.framework.compose.NavControllerWrapper
-import com.android.settingslib.spa.framework.theme.SettingsTheme
-import com.android.settingslib.spa.widget.preference.Preference
-import com.android.settingslib.spa.widget.preference.PreferenceModel
 import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
-import com.android.settingslib.spa.widget.ui.Category
 import org.arcvelle.updater.controller.UpdaterController
 import org.arcvelle.updater.data.Update
 import org.arcvelle.updater.data.UpdateStatus
 import org.arcvelle.updater.deviceinfo.DeviceInfoBanner
+import org.arcvelle.updater.deviceinfo.actions.OptionList
 import org.arcvelle.updater.preferences.PreferencesActivity
+import org.arcvelle.updater.ui.UpdaterTheme
 import org.arcvelle.updater.ui.tv.TvUpdatesScreen
 import org.arcvelle.updater.ui.tv.isTelevision
+import org.arcvelle.updater.updates.UpdateHero
 import org.arcvelle.updater.updates.UpdateList
 import org.arcvelle.updater.updates.action.AlertDialogState
 import org.arcvelle.updater.updates.action.UpdateAction
 import org.arcvelle.updater.updates.action.UpdateActionDialog
 import org.arcvelle.updater.updates.action.UpdateActionHandler
+import org.arcvelle.updater.updates.primaryUpdate
 import org.arcvelle.updater.updates.state.UpdateItemState
 import org.arcvelle.updater.updates.state.UpdateItemStateMapper
-import org.arcvelle.updater.updatescheck.UpdatesCheck
 import org.arcvelle.updater.updatescheck.UpdatesCheckModel
+import org.arcvelle.updater.updatescheck.UpdatesCheckState
 import org.arcvelle.updater.updatescheck.UpdatesCheckUiState
+import org.arcvelle.updater.updatescheck.formatLastCheckedText
 import org.arcvelle.updater.updatescheck.rememberUpdatesCheckUiState
 
 abstract class UpdatesScaffoldActivity : ComponentActivity() {
@@ -81,7 +81,7 @@ abstract class UpdatesScaffoldActivity : ComponentActivity() {
             }
 
             CompositionLocalProvider(LocalNavController provides navController) {
-                SettingsTheme {
+                UpdaterTheme {
                     val uiState by viewModel.uiState.collectAsState()
                     UpdatesScaffoldContent(
                         uiState = uiState,
@@ -128,8 +128,6 @@ private fun UpdatesScaffoldContent(
     onPreferencesClick: () -> Unit,
     onControllerStateChanged: () -> Unit,
 ) {
-    val title = getTitleForUpdateStatus(uiState.updates)
-
     val actionDialogState = remember { mutableStateOf<AlertDialogState?>(null) }
 
     if (isTelevision()) {
@@ -142,7 +140,7 @@ private fun UpdatesScaffoldContent(
             onControllerStateChanged = onControllerStateChanged,
         )
         TvUpdatesScreen(
-            title = title,
+            title = getTitleForUpdateStatus(uiState.updates),
             checkModel = uiState.updatesCheckModel,
             checkUiState = actionState.checkUiState,
             items = actionState.items,
@@ -163,166 +161,105 @@ private fun UpdatesScaffoldContent(
         )
     }
 
-    SettingsScaffold(title = title) { paddingValues ->
-        if (isWideScreen()) {
-            WideUpdatesScaffold(
-                paddingValues = paddingValues,
-                updatesCheckModel = uiState.updatesCheckModel,
-                updates = uiState.updates,
-                updaterController = updaterController,
-                controllerStateVersion = controllerStateVersion,
-                showDialog = { actionDialogState.value = it },
-                onControllerStateChanged = onControllerStateChanged,
-                onRefreshClick = onRefreshClick,
-                onLocalUpdateClick = onLocalUpdateClick,
-                onPreferencesClick = onPreferencesClick,
-            )
-        } else {
-            UpdatesScaffold(
-                paddingValues = paddingValues,
-                updatesCheckModel = uiState.updatesCheckModel,
-                updates = uiState.updates,
-                updaterController = updaterController,
-                controllerStateVersion = controllerStateVersion,
-                showDialog = { actionDialogState.value = it },
-                onControllerStateChanged = onControllerStateChanged,
-                onRefreshClick = onRefreshClick,
+    // The hero already says what is happening, so the title stays the same.
+    SettingsScaffold(title = stringResource(R.string.display_name)) { paddingValues ->
+        val actionState = rememberUpdatesActionState(
+            model = uiState.updatesCheckModel,
+            updates = uiState.updates,
+            updaterController = updaterController,
+            controllerStateVersion = controllerStateVersion,
+            showDialog = { actionDialogState.value = it },
+            onControllerStateChanged = onControllerStateChanged,
+        )
+        UpdatesContent(
+            paddingValues = paddingValues,
+            checkModel = uiState.updatesCheckModel,
+            checkState = actionState.checkUiState.displayedState,
+            items = actionState.items,
+            onAction = actionState.onAction,
+            onRefreshClick = onRefreshClick,
+            onLocalUpdateClick = onLocalUpdateClick,
+            onPreferencesClick = onPreferencesClick,
+        )
+    }
+}
+
+/** The phone layout, or two panes next to each other when there is room. */
+@Composable
+internal fun UpdatesContent(
+    paddingValues: PaddingValues,
+    checkModel: UpdatesCheckModel,
+    checkState: UpdatesCheckState,
+    items: List<UpdateItemState>,
+    onAction: (UpdateAction, String) -> Unit,
+    onRefreshClick: () -> Unit,
+    onLocalUpdateClick: () -> Unit,
+    onPreferencesClick: () -> Unit,
+    isWide: Boolean = isWideScreen(),
+) {
+    val context = LocalContext.current
+    val current = items.primaryUpdate()
+    val hero = @Composable {
+        UpdateHero(
+            item = current,
+            checkModel = checkModel,
+            checkState = checkState,
+            onCheckClick = onRefreshClick,
+            onAction = { action -> current?.let { onAction(action, it.downloadId) } },
+        )
+    }
+    val details = @Composable {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            UpdateList(items = items.filter { it != current }, onAction = onAction)
+            DeviceInfoBanner()
+            OptionList(
+                checkSummary = if (current == null) {
+                    null
+                } else {
+                    when (checkState) {
+                        UpdatesCheckState.Checking -> stringResource(R.string.checking_for_updates)
+                        UpdatesCheckState.NoInternet ->
+                            stringResource(R.string.check_your_internet_connection)
+                        UpdatesCheckState.Error -> stringResource(R.string.updates_check_failed)
+                        UpdatesCheckState.NotPublished -> stringResource(R.string.hero_not_published)
+                        UpdatesCheckState.Idle ->
+                            formatLastCheckedText(context, checkModel.lastCheckedTimestamp)
+                    }
+                },
+                canCheck = checkModel.canCheckForUpdates,
+                onCheckClick = onRefreshClick,
                 onLocalUpdateClick = onLocalUpdateClick,
                 onPreferencesClick = onPreferencesClick,
             )
         }
     }
-}
 
-@Composable
-private fun WideUpdatesScaffold(
-    paddingValues: PaddingValues,
-    updatesCheckModel: UpdatesCheckModel,
-    updates: List<Update>,
-    updaterController: UpdaterController?,
-    controllerStateVersion: Int,
-    showDialog: (AlertDialogState) -> Unit,
-    onControllerStateChanged: () -> Unit,
-    onRefreshClick: () -> Unit,
-    onLocalUpdateClick: () -> Unit,
-    onPreferencesClick: () -> Unit,
-) {
-    val layoutDirection = LocalLayoutDirection.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(
-                top = paddingValues.calculateTopPadding(),
-                start = paddingValues.calculateStartPadding(layoutDirection),
-                end = paddingValues.calculateEndPadding(layoutDirection),
-            )
-    ) {
-        UpdatesInformationPane(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+    if (isWide) {
+        Row(Modifier.fillMaxSize().padding(top = paddingValues.calculateTopPadding())) {
+            listOf(hero, details).forEach { pane ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = paddingValues.calculateBottomPadding() + 16.dp),
+                ) { pane() }
+            }
+        }
+    } else {
+        Column(
+            Modifier
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = paddingValues.calculateBottomPadding()),
-        )
-        UpdatesActionPane(
-            model = updatesCheckModel,
-            updates = updates,
-            updaterController = updaterController,
-            controllerStateVersion = controllerStateVersion,
-            showDialog = showDialog,
-            onControllerStateChanged = onControllerStateChanged,
-            onRefreshClick = onRefreshClick,
-            onLocalUpdateClick = onLocalUpdateClick,
-            onPreferencesClick = onPreferencesClick,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = paddingValues.calculateBottomPadding()),
-        )
-    }
-}
-
-@Composable
-private fun UpdatesScaffold(
-    paddingValues: PaddingValues,
-    updatesCheckModel: UpdatesCheckModel,
-    updates: List<Update>,
-    updaterController: UpdaterController?,
-    controllerStateVersion: Int,
-    showDialog: (AlertDialogState) -> Unit,
-    onControllerStateChanged: () -> Unit,
-    onRefreshClick: () -> Unit,
-    onLocalUpdateClick: () -> Unit,
-    onPreferencesClick: () -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .verticalScroll(rememberScrollState())
-    ) {
-        UpdatesInformationPane()
-        UpdatesActionPane(
-            model = updatesCheckModel,
-            updates = updates,
-            updaterController = updaterController,
-            controllerStateVersion = controllerStateVersion,
-            showDialog = showDialog,
-            onControllerStateChanged = onControllerStateChanged,
-            onRefreshClick = onRefreshClick,
-            onLocalUpdateClick = onLocalUpdateClick,
-            onPreferencesClick = onPreferencesClick,
-        )
-    }
-}
-
-@Composable
-private fun UpdatesInformationPane(
-    modifier: Modifier = Modifier,
-) {
-    DeviceInfoBanner(modifier = modifier)
-}
-
-@Composable
-private fun UpdatesActionPane(
-    model: UpdatesCheckModel,
-    updates: List<Update>,
-    updaterController: UpdaterController?,
-    controllerStateVersion: Int,
-    showDialog: (AlertDialogState) -> Unit,
-    onControllerStateChanged: () -> Unit,
-    onRefreshClick: () -> Unit,
-    onLocalUpdateClick: () -> Unit,
-    onPreferencesClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val actionState = rememberUpdatesActionState(
-        model = model,
-        updates = updates,
-        updaterController = updaterController,
-        controllerStateVersion = controllerStateVersion,
-        showDialog = showDialog,
-        onControllerStateChanged = onControllerStateChanged,
-    )
-
-    Column(modifier = modifier) {
-        UpdatesCheck(
-            model = model,
-            uiState = actionState.checkUiState,
-            onCheckClick = onRefreshClick,
-        )
-        UpdateList(
-            items = actionState.items,
-            isUpdatesCheckStatusVisible = actionState.checkUiState.isStatusVisible ||
-                model.lastCheckedTimestamp <= 0L,
-            onAction = actionState.onAction,
-        )
-        UpdatesFooter(
-            onLocalUpdateClick = onLocalUpdateClick,
-            onPreferencesClick = onPreferencesClick,
-        )
+                .padding(paddingValues)
+                .padding(bottom = 16.dp),
+        ) {
+            hero()
+            details()
+        }
     }
 }
 
@@ -342,7 +279,7 @@ private fun rememberUpdatesActionState(
     showDialog: (AlertDialogState) -> Unit,
     onControllerStateChanged: () -> Unit,
 ): UpdatesActionState {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val activity = context as UpdatesScaffoldActivity
     val networkMonitor =
         remember { (context.applicationContext as UpdaterApplication).networkMonitor }
@@ -404,28 +341,6 @@ private fun isWideScreen(): Boolean {
     val windowSize = LocalWindowInfo.current.containerSize
 
     return with(density) { windowSize.width.toDp() >= minWideScreenWidth }
-}
-
-@Composable
-private fun UpdatesFooter(
-    onLocalUpdateClick: () -> Unit,
-    onPreferencesClick: () -> Unit,
-) {
-    val localUpdateSummary = stringResource(R.string.local_update_import_summary)
-    val preferencesSummary = stringResource(R.string.preferences_summary)
-
-    Category {
-        Preference(object : PreferenceModel {
-            override val title = stringResource(R.string.local_update_import)
-            override val summary = { localUpdateSummary }
-            override val onClick = onLocalUpdateClick
-        })
-        Preference(object : PreferenceModel {
-            override val title = stringResource(R.string.menu_preferences)
-            override val summary = { preferencesSummary }
-            override val onClick = onPreferencesClick
-        })
-    }
 }
 
 @Composable

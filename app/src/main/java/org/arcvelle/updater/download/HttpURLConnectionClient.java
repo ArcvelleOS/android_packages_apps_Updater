@@ -27,6 +27,8 @@ public class HttpURLConnectionClient implements DownloadClient {
 
     // Ref: mozilla-mobile/firefox-android AbstractFetchDownloadService.CHUNK_SIZE
     private static final int CHUNK_SIZE = 32 * 1024;
+    private static final int CONNECT_TIMEOUT_MS = 15_000;
+    private static final int READ_TIMEOUT_MS = 30_000;
 
     private HttpURLConnection mClient;
 
@@ -51,11 +53,19 @@ public class HttpURLConnectionClient implements DownloadClient {
             DownloadClient.DownloadCallback callback,
             boolean useDuplicateLinks, long expectedSize) throws IOException {
         mExpectedSize = expectedSize;
-        mClient = (HttpURLConnection) new URL(url).openConnection();
+        mClient = open(new URL(url));
         mDestination = destination;
         mProgressListener = progressListener;
         mCallback = callback;
         mUseDuplicateLinks = useDuplicateLinks;
+    }
+
+    // Without limits, a stalled mirror would leave the download running forever.
+    private static HttpURLConnection open(URL url) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(READ_TIMEOUT_MS);
+        return connection;
     }
 
     @Override
@@ -193,7 +203,7 @@ public class HttpURLConnectionClient implements DownloadClient {
 
         private void changeClientUrl(URL newUrl) throws IOException {
             mClient.disconnect();
-            mClient = (HttpURLConnection) newUrl.openConnection();
+            mClient = open(newUrl);
             setRequestHeaders();
         }
 
@@ -253,7 +263,6 @@ public class HttpURLConnectionClient implements DownloadClient {
                     }
                     Log.d(TAG, "Downloading from " + newUrl);
                     changeClientUrl(url);
-                    mClient.setConnectTimeout(5000);
                     mClient.connect();
                     if (!isSuccessCode(mClient.getResponseCode())) {
                         throw new IOException("Server replied with " + mClient.getResponseCode());

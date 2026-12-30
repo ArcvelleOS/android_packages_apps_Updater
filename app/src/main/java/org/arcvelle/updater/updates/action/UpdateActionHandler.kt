@@ -9,6 +9,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.PowerManager
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -25,6 +26,7 @@ import org.arcvelle.updater.data.Update
 import org.arcvelle.updater.deviceinfo.DeviceInfoUtils
 import org.arcvelle.updater.misc.Utils
 import org.arcvelle.updater.util.BatteryMonitor.BatteryState
+import org.arcvelle.updater.util.FileUtils
 import org.arcvelle.updater.util.InstallUtils
 import org.arcvelle.updater.util.StringUtil
 
@@ -43,9 +45,11 @@ class UpdateActionHandler(
     fun perform(action: UpdateAction, update: Update) {
         val downloadId = update.downloadId
         when (action.type) {
-            UpdateActionType.START_DOWNLOAD -> runWithActiveDownloadWarning(update) {
-                runDownloadWithMeteredWarning {
-                    updaterController.startDownload(downloadId)
+            UpdateActionType.START_DOWNLOAD -> runIfSpaceAvailable(update) {
+                runWithActiveDownloadWarning(update) {
+                    runDownloadWithMeteredWarning {
+                        updaterController.startDownload(downloadId)
+                    }
                 }
             }
 
@@ -54,8 +58,10 @@ class UpdateActionHandler(
                 if (updaterController.isFullyDownloaded(update)) {
                     updaterController.resumeDownload(downloadId)
                 } else {
-                    runDownloadWithMeteredWarning {
-                        updaterController.resumeDownload(downloadId)
+                    runIfSpaceAvailable(update) {
+                        runDownloadWithMeteredWarning {
+                            updaterController.resumeDownload(downloadId)
+                        }
                     }
                 }
             }
@@ -213,6 +219,28 @@ class UpdateActionHandler(
                 }
             }
         }
+    }
+
+    private fun runIfSpaceAvailable(update: Update, downloadAction: () -> Unit) {
+        // Recovery installs copy the ZIP once more, because recovery cannot read encrypted files.
+        val copies = if (DeviceInfoUtils.isABDevice) 1 else 2
+        val needed = update.fileSize * copies - (update.file?.length() ?: 0L)
+        val missing = FileUtils.missingSpace(Utils.getDownloadPath(activity), needed)
+        if (missing <= 0) {
+            downloadAction()
+            return
+        }
+        showDialog(
+            AlertDialogState(
+                title = activity.getString(R.string.not_enough_space_title),
+                text = AnnotatedString(
+                    activity.getString(
+                        R.string.not_enough_space_message,
+                        Formatter.formatShortFileSize(activity, missing),
+                    )
+                ),
+            )
+        )
     }
 
     private fun runWithActiveDownloadWarning(update: Update, downloadAction: () -> Unit) {

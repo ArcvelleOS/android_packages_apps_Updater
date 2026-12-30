@@ -77,9 +77,13 @@ class NotificationHelper(context: Context) {
             FormatStyle.MEDIUM,
             installTimestamp,
         )
-        val buildInfo = appContext.getString(
-            R.string.list_build_version_date, DeviceInfoUtils.buildVersion, buildDate,
-        )
+        val buildInfo = if (installTimestamp > 0) {
+            appContext.getString(
+                R.string.list_build_version_date, DeviceInfoUtils.buildVersion, buildDate,
+            )
+        } else {
+            ""
+        }
         val intent = PendingIntent.getActivity(
             appContext, 0,
             Intent(appContext, UpdatesActivity::class.java).apply {

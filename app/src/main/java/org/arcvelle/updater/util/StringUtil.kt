@@ -20,6 +20,9 @@ import java.util.Locale
 import com.android.settingslib.utils.StringUtil as SettingsLibStringUtil
 
 object StringUtil {
+    /** Leaves out the channel, which is the same for every build that gets updates. */
+    fun shortVersion(version: String) = version.removeSuffix(" Official").removeSuffix(" Stable")
+
 
     @JvmStatic
     fun getTimeLocalized(context: Context, unixTimestamp: Long): String =

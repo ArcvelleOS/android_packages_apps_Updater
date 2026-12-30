@@ -9,17 +9,6 @@ import android.content.Context
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.text.format.DateUtils
-import androidx.annotation.RawRes
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,32 +16,19 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.airbnb.lottie.compose.LottieConstants
-import com.android.settingslib.spa.framework.theme.SettingsDimension
-import com.android.settingslib.spa.widget.ui.SettingsBody
 import kotlinx.coroutines.delay
 import org.arcvelle.updater.R
-import org.arcvelle.updater.ui.Lottie
 import java.util.Date
 
 private const val MIN_CHECKING_DURATION_MILLIS = 2_000L
-
-// Matches SettingsLib's expressive zero-state background size.
-private val AnimationSize = 160.dp
 
 sealed interface UpdatesCheckState {
     data object Idle : UpdatesCheckState
     data object Checking : UpdatesCheckState
     data object NoInternet : UpdatesCheckState
     data object Error : UpdatesCheckState
+    /** This device or build type has nothing published yet. */
+    data object NotPublished : UpdatesCheckState
 }
 
 data class UpdatesCheckModel(
@@ -68,95 +44,8 @@ class UpdatesCheckUiState internal constructor(
         UpdatesCheckState.Idle -> false
         UpdatesCheckState.Checking,
         UpdatesCheckState.NoInternet,
+        UpdatesCheckState.NotPublished,
         UpdatesCheckState.Error -> true
-    }
-}
-
-@Composable
-fun UpdatesCheck(
-    model: UpdatesCheckModel,
-    uiState: UpdatesCheckUiState,
-    onCheckClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val lastCheckedText = formatLastCheckedText(context, model.lastCheckedTimestamp)
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(SettingsDimension.itemPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(SettingsDimension.itemPaddingVertical),
-    ) {
-        when (uiState.displayedState) {
-            UpdatesCheckState.Idle -> Unit
-            UpdatesCheckState.Checking -> StatusContent(
-                R.raw.sysupdater_progress,
-                R.string.checking_for_updates,
-            )
-
-            UpdatesCheckState.NoInternet -> StatusContent(
-                R.raw.sysupdater_error,
-                R.string.check_your_internet_connection,
-                iterations = 1,
-            )
-
-            UpdatesCheckState.Error -> StatusContent(
-                R.raw.sysupdater_error,
-                R.string.updates_check_failed,
-                iterations = 1,
-            )
-        }
-
-        if (model.canCheckForUpdates && uiState.displayedState !is UpdatesCheckState.Checking) {
-            CheckForUpdatesButton(onClick = onCheckClick)
-        }
-
-        Text(
-            text = lastCheckedText,
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun CheckForUpdatesButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
-    ) {
-        Text(text = stringResource(R.string.check_for_updates))
-    }
-}
-
-/**
- * Shows the animated status illustration and its matching message.
- */
-@Composable
-private fun StatusContent(
-    @RawRes animationResId: Int,
-    @StringRes textResId: Int,
-    iterations: Int = LottieConstants.IterateForever,
-) {
-    val text = stringResource(textResId)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(SettingsDimension.itemPaddingVertical),
-    ) {
-        Lottie(
-            resId = animationResId,
-            modifier = Modifier
-                .size(AnimationSize)
-                .semantics { contentDescription = text },
-            iterations = iterations,
-        )
-        SettingsBody(text)
     }
 }
 

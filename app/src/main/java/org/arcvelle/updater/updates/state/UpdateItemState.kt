@@ -10,6 +10,7 @@ import org.arcvelle.updater.updates.action.UpdateActions
 
 data class UpdateItemState(
     val downloadId: String,
+    val phase: UpdateOperationPhase = UpdateOperationPhase.IDLE,
     val isLocal: Boolean,
 
     val buildDate: String,

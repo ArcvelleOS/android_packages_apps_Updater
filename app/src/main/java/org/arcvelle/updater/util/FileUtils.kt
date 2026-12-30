@@ -19,6 +19,17 @@ object FileUtils {
 
     private const val TAG = "FileUtils"
 
+    // Android needs some room of its own to keep working.
+    private const val RESERVED_BYTES = 256L * 1024 * 1024
+
+    /** Returns how many bytes are missing to write [needed] bytes to [directory], or 0. */
+    @JvmStatic
+    fun missingSpace(directory: File, needed: Long): Long {
+        val free = directory.usableSpace
+        // 0 also means that the free space is unknown.
+        return if (free == 0L || needed <= 0) 0 else maxOf(needed + RESERVED_BYTES - free, 0)
+    }
+
     /**
      * Copies a local file and removes the incomplete destination if the copy fails.
      */

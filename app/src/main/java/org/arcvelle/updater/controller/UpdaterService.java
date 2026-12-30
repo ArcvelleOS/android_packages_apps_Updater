@@ -91,6 +91,8 @@ public class UpdaterService extends Service {
         PendingIntent intent = PendingIntent.getActivity(this, 0, notificationIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         mNotificationBuilder.setContentIntent(intent);
+        // Android only promotes it to a live update while it is ongoing.
+        mNotificationBuilder.setRequestPromotedOngoing(true);
 
         mBroadcastReceiver = new BroadcastReceiver() {
             @Override
@@ -273,6 +275,7 @@ public class UpdaterService extends Service {
     }
 
     private void handleUpdateStatusChange(Update update) {
+        mNotificationBuilder.setShortCriticalText(null);
         switch (update.getStatus()) {
             case DELETED: {
                 stopForeground(STOP_FOREGROUND_DETACH);
@@ -488,6 +491,7 @@ public class UpdaterService extends Service {
 
         String percent = NumberFormat.getPercentInstance().format(progress / 100.f);
         mNotificationStyle.setSummaryText(percent);
+        mNotificationBuilder.setShortCriticalText(percent);
 
         setNotificationTitle(update);
 
@@ -505,6 +509,7 @@ public class UpdaterService extends Service {
         mNotificationBuilder.setProgress(100, progress, false);
         String percent = NumberFormat.getPercentInstance().format(progress / 100.f);
         mNotificationStyle.setSummaryText(percent);
+        mNotificationBuilder.setShortCriticalText(percent);
         boolean notAB = UpdateInstaller.isInstalling();
         mNotificationStyle.bigText(notAB ? getString(R.string.dialog_prepare_zip_message) :
                 update.isFinalizing() ?

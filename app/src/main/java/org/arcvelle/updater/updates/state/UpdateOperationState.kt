@@ -78,14 +78,14 @@ data class UpdateOperationState(
             val status = update.status
             val phase = when {
                 controller.isDownloading(downloadId) -> UpdateOperationPhase.DOWNLOADING
+                // Before the stored status, which is only "verified" once the process was restarted.
+                controller.isWaitingForReboot(downloadId) -> UpdateOperationPhase.WAITING_FOR_REBOOT
                 status == UpdateStatus.PAUSED -> UpdateOperationPhase.DOWNLOAD_PAUSED
                 status == UpdateStatus.PAUSED_ERROR -> UpdateOperationPhase.DOWNLOAD_ERROR
 
                 controller.isVerifyingUpdate(downloadId) -> UpdateOperationPhase.VERIFYING
                 status == UpdateStatus.VERIFICATION_FAILED -> UpdateOperationPhase.VERIFICATION_FAILED
                 status == UpdateStatus.VERIFIED -> UpdateOperationPhase.VERIFIED
-
-                controller.isWaitingForReboot(downloadId) -> UpdateOperationPhase.WAITING_FOR_REBOOT
 
                 controller.isInstallingUpdate(downloadId) ->
                     when {

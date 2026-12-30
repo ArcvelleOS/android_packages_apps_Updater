@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import org.arcvelle.updater.data.source.local.UpdatesLocalDataSource
+import org.arcvelle.updater.data.source.network.NotPublishedException
 import org.arcvelle.updater.data.source.network.UpdatesNetworkDataSource
 import org.arcvelle.updater.data.source.network.toUpdate
 import org.arcvelle.updater.notifications.NotificationHelper
@@ -27,14 +28,15 @@ class UpdatesRepository(
 
     /**
      * Fetches available updates from the server, syncs the local database, and posts a
-     * notification if new updates are found. Callers observe [observeLocalUpdates] for results —
+     * notification if [notify] is set and there are new ones. Callers observe [observeLocalUpdates] for results —
      * Room only emits when the stored data actually changes.
      *
      * @return the timestamp of the fetch, or null if skipped due to no network.
+     * @throws NotPublishedException if this device has no feed. Downloaded files are kept.
      * @throws IOException on network or HTTP errors.
      * @throws SerializationException if the response cannot be parsed.
      */
-    suspend fun fetchUpdates(): Long? {
+    suspend fun fetchUpdates(notify: Boolean = false): Long? {
         if (!networkMonitor.currentNetworkState.isOnline) return null
 
         val localUpdates = withContext(Dispatchers.IO) {
@@ -56,7 +58,7 @@ class UpdatesRepository(
 
         val networkIds = networkUpdates.map { it.downloadId }.toSet()
 
-        if (localUpdates.isNotEmpty() && networkUpdates.any { it.downloadId !in localUpdates }) {
+        if (notify && networkUpdates.any { it.downloadId !in localUpdates }) {
             notificationHelper.showNewUpdatesNotification()
         }
 

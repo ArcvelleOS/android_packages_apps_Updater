@@ -167,6 +167,7 @@ class UpdateItemStateMapper(
 
         return UpdateItemState(
             downloadId = update.downloadId,
+            phase = state.phase,
             isLocal = state.isFullyDownloaded,
             buildDate = StringUtil.formatBuildDate(context, update.timestamp),
             buildVersion = context.getString(
