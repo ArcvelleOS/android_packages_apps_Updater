@@ -13,6 +13,7 @@ import android.os.UpdateEngine;
 import android.os.UpdateEngineCallback;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.jar.StrictJarFile;
 
 import androidx.preference.PreferenceManager;
 
@@ -23,7 +24,6 @@ import org.arcvelle.updater.data.UserPreferencesRepository;
 import org.arcvelle.updater.deviceinfo.DeviceInfoUtils;
 import org.arcvelle.updater.download.SingleRangeHttpFetcher;
 import org.arcvelle.updater.misc.Constants;
-import org.arcvelle.updater.misc.Utils;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -34,7 +34,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 class ABUpdateInstaller {
 
@@ -236,7 +235,7 @@ class ABUpdateInstaller {
         install(update.getFile(), downloadId);
     }
 
-    public void install(File file, String downloadId) {
+    private void install(File file, String downloadId) {
         if (!file.exists()) {
             Log.e(TAG, "The given update doesn't exist");
             Update update = mUpdaterController.getUpdate(downloadId);
@@ -246,35 +245,54 @@ class ABUpdateInstaller {
             return;
         }
 
-        long offset;
-        String[] headerKeyValuePairs;
-        try (ZipFile zipFile = new ZipFile(file)) {
-            offset = Utils.getZipEntryOffset(zipFile, Constants.AB_PAYLOAD_BIN_PATH);
-            ZipEntry payloadPropEntry = zipFile.getEntry(Constants.AB_PAYLOAD_PROPERTIES_PATH);
-            if (payloadPropEntry == null) {
-                throw new IOException("Missing A/B payload properties");
-            }
-            try (InputStream is = zipFile.getInputStream(payloadPropEntry);
-                 InputStreamReader isr = new InputStreamReader(is);
-                 BufferedReader br = new BufferedReader(isr)) {
-                List<String> lines = new ArrayList<>();
-                for (String line; (line = br.readLine()) != null;) {
-                    lines.add(line);
+        final long offset;
+        final long size;
+        final String[] headerKeyValuePairs;
+        try {
+            // Whole-file OTA verification has already succeeded. Use libziparchive to locate
+            // the entry data in the local header, independently of central directory ordering,
+            // variable-length UTF-8 names, alignment padding and preceding data descriptors.
+            StrictJarFile archive = new StrictJarFile(file.getAbsolutePath(),
+                    /* verify JAR signatures= */ false, /* enforce APK rollback= */ true);
+            try {
+                ZipEntry payload = archive.findEntry(Constants.AB_PAYLOAD_BIN_PATH);
+                ZipEntry properties = archive.findEntry(Constants.AB_PAYLOAD_PROPERTIES_PATH);
+                if (payload == null || payload.getMethod() != ZipEntry.STORED
+                        || payload.getSize() != payload.getCompressedSize() || properties == null) {
+                    throw new IOException("Missing properties or unsupported OTA payload");
                 }
-                headerKeyValuePairs = new String[lines.size()];
-                headerKeyValuePairs = lines.toArray(headerKeyValuePairs);
+                offset = payload.getDataOffset();
+                size = payload.getSize();
+                if (offset <= 0 || size <= 0 || size > file.length() - offset) {
+                    throw new IOException("Invalid OTA payload range");
+                }
+                try (InputStream is = archive.getInputStream(properties);
+                     BufferedReader reader = new BufferedReader(
+                             new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                    List<String> lines = new ArrayList<>();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (!line.isEmpty()) lines.add(line);
+                    }
+                    if (lines.isEmpty()) throw new IOException("Empty OTA payload properties");
+                    headerKeyValuePairs = lines.toArray(new String[0]);
+                }
+            } finally {
+                archive.close();
             }
-        } catch (IOException | IllegalArgumentException e) {
-            Log.e(TAG, "Could not prepare " + file, e);
+        } catch (IOException | IllegalArgumentException | SecurityException e) {
+            Log.e(TAG, "Could not prepare the verified OTA", e);
             Update update = mUpdaterController.getUpdate(downloadId);
-            mUpdaterController.setUpdate(downloadId,
-                    update.withStatus(UpdateStatus.INSTALLATION_FAILED));
-            mUpdaterController.notifyUpdateChange(mDownloadId);
+            if (update != null) {
+                mUpdaterController.setUpdate(downloadId,
+                        update.withStatus(UpdateStatus.INSTALLATION_FAILED));
+                mUpdaterController.notifyUpdateChange(downloadId);
+            }
             return;
         }
 
         String zipFileUri = "file://" + file.getAbsolutePath();
-        applyUpdate(zipFileUri, offset, 0, headerKeyValuePairs);
+        applyUpdate(zipFileUri, offset, size, headerKeyValuePairs);
     }
 
     public void installStreaming(String downloadId) {

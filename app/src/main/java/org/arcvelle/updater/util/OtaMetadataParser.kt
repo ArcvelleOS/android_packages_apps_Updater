@@ -16,9 +16,22 @@ class OtaMetadataParser @Throws(IOException::class) constructor(file: File) {
     val securityPatchLevel: String
     val timestamp: Long
     val isABUpdate: Boolean
+    val isFullNonWipingUpdate: Boolean
+    val arcvelleChannel: String?
 
     init {
-        val metadata = ZipFile(file).use { readMetadata(it) }
+        val (metadata, channel) = ZipFile(file).use { zip ->
+            val marker = zip.getEntry("META-INF/com/android/arcvelle-channel")
+            val value = marker?.let {
+                if (it.size !in 1L..256L) throw IOException("Invalid channel length")
+                zip.getInputStream(it).use { input -> input.readBytes().decodeToString() }
+            }
+            readMetadata(zip) to value
+        }
+        arcvelleChannel = channel
+        isFullNonWipingUpdate = !metadata.wipe && !metadata.downgrade && !metadata.splDowngrade &&
+            metadata.precondition?.build.isNullOrEmpty() &&
+            metadata.precondition?.buildIncremental.isNullOrEmpty()
         isABUpdate = when (metadata.type) {
             OtaMetadata.AB -> true
             OtaMetadata.BLOCK -> false
@@ -45,6 +58,7 @@ class OtaMetadataParser @Throws(IOException::class) constructor(file: File) {
             val entry = zipFile.getEntry(METADATA_PROTO_NAME)
                 ?: throw IOException("Couldn't find $METADATA_PROTO_NAME in ${zipFile.name}")
 
+            if (entry.size !in 1L..1048576L) throw IOException("Invalid OTA metadata size")
             return zipFile.getInputStream(entry).use { input ->
                 OtaMetadata.parseFrom(input.readBytes())
             }

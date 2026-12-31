@@ -204,11 +204,11 @@
     <string name="update_failed_channel_title">Update failed</string>
 
     <string name="local_update_import">Install local update</string>
-    <string name="local_update_import_summary">Connect to the internet to verify a published update for this build</string>
+    <string name="local_update_import_summary">Choose a newer signed full ZIP for this device. No internet connection required.</string>
     <string name="local_update_import_progress">Importing local update\u2026</string>
     <string name="local_update_import_success_title">Update imported</string>
-    <string name="local_update_import_success_message">Build date: <xliff:g id="build_date" example="Apr 27">%1$s</xliff:g>\n\nTap the imported update to view available actions.</string>
-    <string name="local_update_import_failure">Check your connection and choose a published update for this device and build type</string>
+    <string name="local_update_import_success_message">Build date: <xliff:g id="build_date" example="Apr 27">%1$s</xliff:g>\n\nFor older ZIPs without a signed flavor label, confirm GApps or vanilla matches your current build before installing.</string>
+    <string name="local_update_import_failure">Choose a compatible signed full update for this device</string>
     <string name="local_update_name">Local update</string>
     <string name="vanilla_addon_restore">%1$s\n\nUpdater will try to keep your Google apps or microG. If they can’t be restored, the update will stop before switching slots. You can then install the vanilla update and your add-on ZIP in recovery.</string>
     <string name="vanilla_addon_install">%1$s\n\nAutomatic restore is unavailable. Make sure your recovery can install your Google apps or microG ZIP before continuing. After the update, restart to recovery and flash the add-on on the updated slot before starting Android.</string>
@@ -216,4 +216,9 @@
     <string name="vanilla_addon_manual">This device needs a manual update. Export the verified vanilla ZIP, then install it and your compatible add-on in recovery before starting Android.</string>
     <string name="reboot_to_recovery">Restart to recovery</string>
     <string name="vanilla_addon_ready">Flash your Google apps or microG ZIP on the updated slot in recovery before starting Android.</string>
+    <string name="local_update_read_error">Couldn’t copy the entire ZIP. Check free space and try a file saved on this device.</string>
+    <string name="local_update_legacy_name">Local update (check build flavor)</string>
+    <string name="local_update_incompatible">Choose a newer, non-wiping full ZIP for this device, Android version and build flavor. Older ZIPs require the original ArcvelleOS filename.</string>
+    <string name="local_update_verification_error">The ZIP is incomplete or its signature is not trusted by this device.</string>
+    <string name="local_update_registration_error">Couldn’t save the verified update. Wait for any current installation to finish and try again.</string>
 </resources>

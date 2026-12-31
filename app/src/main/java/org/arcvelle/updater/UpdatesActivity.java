@@ -99,7 +99,8 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
     }
 
     @Override
-    protected void onPause() {
+    public void onStop() {
+        // A transient loss of focus (for example multi-window) must not abort a visible import.
         if (importDialog != null) {
             importDialog.dismiss();
             importDialog = null;
@@ -107,11 +108,6 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
-        super.onPause();
-    }
-
-    @Override
-    public void onStop() {
         unregisterReceiver(mBroadcastReceiver);
         if (mUpdaterService != null) {
             unbindService(mConnection);
@@ -154,7 +150,7 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
     }
 
     @Override
-    public void onImportCompleted(Update update, long missingSpace) {
+    public void onImportCompleted(Update update, long missingSpace, int errorMessage) {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (importDialog != null) {
             importDialog.dismiss();
@@ -167,7 +163,7 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
                     .setMessage(missingSpace > 0
                             ? getString(R.string.not_enough_space_message,
                                     Formatter.formatShortFileSize(this, missingSpace))
-                            : getString(R.string.local_update_import_failure))
+                            : getString(errorMessage))
                     .setPositiveButton(android.R.string.ok, null)
                     .show();
             return;
