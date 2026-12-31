@@ -7,6 +7,8 @@ package org.arcvelle.updater.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import org.arcvelle.updater.data.source.local.UpdatesLocalDataSource
@@ -19,11 +21,16 @@ import java.io.IOException
 
 
 class UpdatesRepository(
+    private val appState: AppStateRepository,
+    private val preferences: UserPreferencesRepository,
     private val networkMonitor: NetworkMonitor,
     private val notificationHelper: NotificationHelper,
     private val networkDataSource: UpdatesNetworkDataSource,
     private val localDataSource: UpdatesLocalDataSource,
 ) {
+    // Manual refresh, periodic work and one-shot work share this application instance.
+    private val refreshMutex = Mutex()
+
     fun observeLocalUpdates(): Flow<List<Update>> = localDataSource.observeUpdates()
 
     /**
@@ -36,8 +43,8 @@ class UpdatesRepository(
      * @throws IOException on network or HTTP errors.
      * @throws SerializationException if the response cannot be parsed.
      */
-    suspend fun fetchUpdates(notify: Boolean = false): Long? {
-        if (!networkMonitor.currentNetworkState.isOnline) return null
+    suspend fun fetchUpdates(notify: Boolean = false): Long? = refreshMutex.withLock {
+        if (!networkMonitor.currentNetworkState.isOnline) return@withLock null
 
         val localUpdates = withContext(Dispatchers.IO) {
             localDataSource.getUpdates()
@@ -56,11 +63,8 @@ class UpdatesRepository(
             networkDataSource.fetchUpdates().map { it.toUpdate() }.filter { filterUpdates(it) }
         }
 
-        val networkIds = networkUpdates.map { it.downloadId }.toSet()
-
-        if (notify && networkUpdates.any { it.downloadId !in localUpdates }) {
-            notificationHelper.showNewUpdatesNotification()
-        }
+        val networkIds = networkUpdates.mapTo(mutableSetOf()) { it.downloadId }
+        val seen = appState.seenReleases(localUpdates.keys - Update.LOCAL_ID)
 
         withContext(Dispatchers.IO) {
             networkUpdates.forEach(localDataSource::mergeRelease)
@@ -75,7 +79,25 @@ class UpdatesRepository(
             }
         }
 
-        return System.currentTimeMillis()
+        // Only announce an installable release after Room can display it. A manual check
+        // already shows the available builds, so it should never produce a second alert.
+        if (!notify || networkIds.isEmpty()) {
+            notificationHelper.cancelNewUpdatesNotification()
+        }
+        if (!seen.containsAll(networkIds)) {
+            val newest = networkUpdates.maxOf { it.timestamp }
+            val candidate = networkUpdates.firstOrNull {
+                it.timestamp == newest && it.downloadId !in seen
+            }
+            val handled = when {
+                !notify || candidate == null -> true
+                !preferences.getPeriodicCheckEnabled() -> false
+                else -> notificationHelper.showNewUpdatesNotification(candidate)
+            }
+            if (handled) appState.markReleasesSeen(networkIds)
+        }
+
+        System.currentTimeMillis()
     }
 
     private fun filterUpdates(update: Update): Boolean =

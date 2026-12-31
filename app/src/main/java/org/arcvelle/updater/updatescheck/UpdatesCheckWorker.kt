@@ -17,6 +17,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,11 +35,15 @@ class UpdatesCheckWorker(
     override suspend fun doWork(): Result {
         return try {
             val application = applicationContext as UpdaterApplication
-            val fetchedAt = application.updatesRepository.fetchUpdates(notify = true)
-            if (fetchedAt != null) {
-                application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
+            if (!application.userPreferencesRepository.getPeriodicCheckEnabled()) {
+                return Result.success()
             }
+            val fetchedAt = application.updatesRepository.fetchUpdates(notify = true)
+                ?: return Result.retry()
+            application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: NotPublishedException) {
             Log.i(TAG, "No updates published for this device yet")
             Result.success()

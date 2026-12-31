@@ -12,8 +12,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private const val APP_STATE_DATASTORE_NAME = "app_state"
@@ -26,6 +28,7 @@ private val Context.appStatePreferencesDataStore: DataStore<Preferences> by pref
 )
 
 private object AppStatePreferencesKeys {
+    val SEEN_RELEASES = stringSetPreferencesKey("seen_ota_releases")
     val LAST_CHECKED_TIMESTAMP = longPreferencesKey("last_checked_timestamp")
 }
 
@@ -34,6 +37,18 @@ class AppStateRepository(context: Context) {
 
     val lastCheckedTimestampFlow: Flow<Long> = appState.data.map { preferences ->
         preferences[AppStatePreferencesKeys.LAST_CHECKED_TIMESTAMP] ?: 0L
+    }
+
+    // Seed once on upgrade. Unlike the download cache, this survives feed withdrawals.
+    suspend fun seenReleases(existing: Set<String>): Set<String> {
+        val key = AppStatePreferencesKeys.SEEN_RELEASES
+        appState.data.first()[key]?.let { return it }
+        return appState.edit { if (it[key] == null) it[key] = existing }[key].orEmpty()
+    }
+
+    suspend fun markReleasesSeen(ids: Set<String>) {
+        val key = AppStatePreferencesKeys.SEEN_RELEASES
+        appState.edit { it[key] = it[key].orEmpty() + ids }
     }
 
     suspend fun setLastCheckedTimestamp(timestamp: Long) {

@@ -14,8 +14,10 @@ import android.content.Intent
 import androidx.core.content.getSystemService
 import org.arcvelle.updater.R
 import org.arcvelle.updater.UpdatesActivity
+import org.arcvelle.updater.data.Update
 import org.arcvelle.updater.deviceinfo.DeviceInfoUtils
 import org.arcvelle.updater.util.StringUtil
+import java.time.DateTimeException
 import java.time.format.FormatStyle
 
 class NotificationHelper(context: Context) {
@@ -40,7 +42,7 @@ class NotificationHelper(context: Context) {
                 NotificationChannel(
                     CHANNEL_NEW_UPDATES,
                     appContext.getString(R.string.new_updates_channel_title),
-                    NotificationManager.IMPORTANCE_LOW,
+                    NotificationManager.IMPORTANCE_DEFAULT,
                 ),
                 NotificationChannel(
                     CHANNEL_INSTALL_ERROR,
@@ -51,7 +53,26 @@ class NotificationHelper(context: Context) {
         )
     }
 
-    fun showNewUpdatesNotification() {
+    fun cancelNewUpdatesNotification() {
+        notificationManager.cancel(ID_NEW_UPDATES)
+    }
+
+    fun showNewUpdatesNotification(update: Update): Boolean {
+        val channel = notificationManager.getNotificationChannel(CHANNEL_NEW_UPDATES)
+        if (!notificationManager.areNotificationsEnabled() || channel == null ||
+            channel.importance == NotificationManager.IMPORTANCE_NONE
+        ) return false
+
+        val date = try {
+            StringUtil.getDateLocalizedUTC(appContext, FormatStyle.MEDIUM, update.timestamp)
+        } catch (_: DateTimeException) {
+            null
+        }
+        val summary = if (date == null || update.version.isBlank()) {
+            appContext.getString(R.string.new_updates_found_summary)
+        } else {
+            appContext.getString(R.string.list_build_version_date, update.version, date)
+        }
         val intent = PendingIntent.getActivity(
             appContext, 0,
             Intent(appContext, UpdatesActivity::class.java).apply {
@@ -65,10 +86,16 @@ class NotificationHelper(context: Context) {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(intent)
             .setContentTitle(appContext.getString(R.string.new_updates_found_title))
-            .setContentText(appContext.getString(R.string.new_updates_found_summary))
+            .setContentText(summary)
             .setSmallIcon(R.drawable.ic_notification)
             .build()
-        notificationManager.notify(ID_NEW_UPDATES, notification)
+        return try {
+            notificationManager.notify(ID_NEW_UPDATES, notification)
+            true
+        } catch (_: SecurityException) {
+            // Permission may be revoked between the check and the binder call.
+            false
+        }
     }
 
     fun showUpdateFailedNotification(installTimestamp: Long) {

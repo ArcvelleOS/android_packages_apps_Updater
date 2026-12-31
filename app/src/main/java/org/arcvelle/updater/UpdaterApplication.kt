@@ -36,6 +36,8 @@ class UpdaterApplication : Application() {
     val userPreferencesRepository by lazy { UserPreferencesRepository(applicationContext) }
     val updatesRepository by lazy {
         UpdatesRepository(
+            appState = appStateRepository,
+            preferences = userPreferencesRepository,
             networkMonitor = networkMonitor,
             notificationHelper = notificationHelper,
             networkDataSource = networkDataSource,
