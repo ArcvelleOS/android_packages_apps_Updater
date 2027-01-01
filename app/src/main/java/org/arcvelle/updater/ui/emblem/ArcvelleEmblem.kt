@@ -6,98 +6,153 @@
 package org.arcvelle.updater.ui.emblem
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.delay
-import org.arcvelle.updater.ui.emblem.EmblemGeometry.SEGMENTS
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import org.arcvelle.updater.ui.emblem.EmblemGeometry.SEGMENTS
 
-private const val WAVE_HEIGHT = 6f
-private const val PARTICLES = 48
 private const val SWEEP_MILLIS = 1_600
 private const val SWEEP_PAUSE_MILLIS = 3_800L
-// Stands in for the running clock when animations are turned off.
-private const val STILL_SECONDS = 1.3f
+private const val CYCLE_MILLIS = 2_900
 
-/**
- * The logo as a progress indicator. Purely decorative, the same information is always written next
- * to it. The frame clock stops with the window, so nothing runs in the background.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArcvelleEmblem(state: EmblemState, modifier: Modifier = Modifier) {
-    val mode = state.mode
-    val colors = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    val animated = remember { ValueAnimator.areAnimatorsEnabled() }
-
-    val open by animateFloatAsState(mode.open, motion.slowSpatialSpec(), label = "open")
-    val progress by animateFloatAsState(
-        targetValue = if (mode == EmblemMode.COMPLETE) 1f else state.progress,
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "progress",
-    )
-    val moving = mode == EmblemMode.DOWNLOADING || mode == EmblemMode.INSTALLING
-    val wave by animateFloatAsState(
-        if (moving) WAVE_HEIGHT else 0f, motion.slowEffectsSpec(), label = "wave",
-    )
-    val line by animateColorAsState(
-        when (mode) {
-            EmblemMode.ERROR -> colors.error
-            EmblemMode.INSTALLING, EmblemMode.INSTALL_PAUSED -> colors.tertiary
-            else -> colors.primary
-        },
-        motion.defaultEffectsSpec(), label = "line",
-    )
-    val point by animateColorAsState(
-        when (mode) {
-            EmblemMode.ERROR -> colors.error
-            EmblemMode.AVAILABLE, EmblemMode.READY -> colors.tertiary
-            else -> colors.onSurface
-        },
-        motion.defaultEffectsSpec(), label = "point",
-    )
-    val track = colors.secondaryContainer
-    val light = colors.onSurface
-
-    // Runs only while something is happening.
-    var seconds by remember { mutableFloatStateOf(STILL_SECONDS) }
-    val running = animated && (moving || mode == EmblemMode.CHECKING || mode == EmblemMode.BUSY)
-    LaunchedEffect(running) {
-        if (!running) return@LaunchedEffect
-        val start = withFrameNanos { it } - (seconds * 1e9f).toLong()
-        while (true) withFrameNanos { seconds = (it - start) / 1e9f }
+    when (state.mode) {
+        EmblemMode.RESTING, EmblemMode.AVAILABLE, EmblemMode.EMPTY -> Logo(state.mode, modifier)
+        else -> Box(modifier, contentAlignment = Alignment.Center) { ProgressRing(state) }
     }
-    // A short shimmer with a long rest, to let the display idle in between.
+}
+
+@Composable
+private fun ProgressRing(state: EmblemState) {
+    val mode = state.mode
+    val busy = mode == EmblemMode.CHECKING || mode == EmblemMode.BUSY
+    val error = mode == EmblemMode.ERROR
+    val complete = mode == EmblemMode.COMPLETE || mode == EmblemMode.READY
+    val paused = mode == EmblemMode.PAUSED || mode == EmblemMode.INSTALL_PAUSED
+    val measured = !busy && !error && !complete
+    val colors = MaterialTheme.colorScheme
+    val line = if (error) colors.error else colors.primary
+    val animated = ValueAnimator.areAnimatorsEnabled()
+    val cycle = if (busy && animated) {
+        rememberInfiniteTransition(label = "Update activity").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(CYCLE_MILLIS, easing = LinearEasing)),
+            label = "Clockwise sweep",
+        )
+    } else null
+    val progress = if (measured && !paused && animated) {
+        animateFloatAsState(state.progress, tween(220), label = "Update progress")
+    } else null
+    val semantics = when {
+        busy -> Modifier.progressSemantics()
+        measured -> Modifier.progressSemantics(state.progress)
+        else -> Modifier.clearAndSetSemantics {}
+    }
+    Box(Modifier.size(168.dp).then(semantics), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val diameter = size.minDimension
+            val width = minOf(8.dp.toPx(), diameter / 10f)
+            val radius = (diameter - width) / 2f
+            val stroke = Stroke(width, cap = StrokeCap.Round)
+            if (complete || error) {
+                drawCircle(line, radius, style = stroke)
+                fun segment(start: Offset, end: Offset) {
+                    drawLine(line, center + start, center + end, width, StrokeCap.Round)
+                }
+                if (error) {
+                    segment(Offset(0f, -radius * 0.32f), Offset(0f, radius * 0.05f))
+                    drawCircle(line, width * 0.6f, center + Offset(0f, radius * 0.28f))
+                } else {
+                    val joint = Offset(-radius * 0.09f, radius * 0.22f)
+                    segment(Offset(-radius * 0.32f, -radius * 0.01f), joint)
+                    segment(joint, Offset(radius * 0.34f, -radius * 0.21f))
+                }
+                return@Canvas
+            }
+
+            drawCircle(colors.secondaryContainer, radius, style = stroke)
+            // Two revolutions per cycle. Both ends move clockwise, including at the wrap.
+            val phase = cycle?.value ?: 0f
+            val start = if (busy) -90f + 720f * phase else -90f
+            val fraction = if (busy) {
+                drawCircle(line, 6.5.dp.toPx())
+                0.40f - 0.17f * cos(2 * PI * phase).toFloat()
+            } else {
+                progress?.value ?: state.progress
+            }
+            if (fraction >= 1f) {
+                drawCircle(line, radius, style = stroke)
+            } else if (fraction > 0f) {
+                drawArc(
+                    color = line,
+                    startAngle = start,
+                    sweepAngle = 360f * fraction,
+                    useCenter = false,
+                    topLeft = center - Offset(radius, radius),
+                    size = Size(radius * 2, radius * 2),
+                    style = stroke,
+                )
+            }
+        }
+        if (measured) {
+            val locale = LocalConfiguration.current.locales[0]
+            val formatter = remember(locale) { NumberFormat.getPercentInstance(locale) }
+            Text(
+                text = formatter.format(state.progress.toDouble()),
+                modifier = Modifier.clearAndSetSemantics {},
+                style = MaterialTheme.typography.headlineLarge,
+                fontSize = with(LocalDensity.current) { minOf(38.sp.toPx(), 40.dp.toPx()).toSp() },
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Logo(mode: EmblemMode, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val available = mode == EmblemMode.AVAILABLE
+    val point = if (available) colors.tertiary else colors.onSurface
     val sweep = remember { Animatable(0f) }
-    val shimmers = animated && mode.open == 1f && mode != EmblemMode.EMPTY
+    val shimmers = mode != EmblemMode.EMPTY && ValueAnimator.areAnimatorsEnabled()
     LaunchedEffect(shimmers, mode) {
         sweep.snapTo(0f)
         while (shimmers) {
@@ -106,50 +161,21 @@ fun ArcvelleEmblem(state: EmblemState, modifier: Modifier = Modifier) {
             sweep.snapTo(0f)
         }
     }
-
-    val geometry = remember { FloatArray(EmblemGeometry.SIZE) }
-    val path = remember { Path() }
+    val path = remember {
+        val geometry = FloatArray(EmblemGeometry.SIZE)
+        EmblemGeometry.line(1f, 0f, 0f, geometry)
+        Path().apply { section(geometry, 0f, SEGMENTS.toFloat()) }
+    }
     Canvas(modifier.clearAndSetSemantics {}) {
         val fit = size.minDimension / (EmblemGeometry.HEIGHT * 1.12f)
         withTransform({
-            // Keep both the ring and the taller A centered. The ring is drawn larger.
-            translate(center.x, center.y + (EmblemGeometry.APEX - EmblemGeometry.HEIGHT / 2) * open * fit)
-            scale(fit * lerp(1.25f, 1f, open), pivot = Offset.Zero)
+            translate(center.x, center.y + (EmblemGeometry.APEX - EmblemGeometry.HEIGHT / 2) * fit)
+            scale(fit, pivot = Offset.Zero)
         }) {
-            fun arcs(from: Float, to: Float, brush: Brush, waveHeight: Float) {
-                EmblemGeometry.line(open, waveHeight, seconds * 3f, geometry)
-                path.section(geometry, from * SEGMENTS, to * SEGMENTS)
-                drawPath(path, brush)
-                scale(-1f, 1f, Offset.Zero) { drawPath(path, brush) }
-            }
-
-            when (mode) {
-                EmblemMode.CHECKING -> {
-                    arcs(0f, 1f, SolidColor(track), 0f)
-                    particles(seconds, line, point)
-                }
-                EmblemMode.BUSY -> {
-                    arcs(0f, 1f, SolidColor(track), 0f)
-                    val head = (seconds * 0.55f) % 1.3f
-                    arcs((head - 0.3f).coerceIn(0f, 1f), head.coerceAtMost(1f), SolidColor(line), 0f)
-                }
-                EmblemMode.DOWNLOADING, EmblemMode.PAUSED, EmblemMode.COMPLETE,
-                EmblemMode.INSTALLING, EmblemMode.INSTALL_PAUSED -> {
-                    arcs(0f, 1f, SolidColor(track), 0f)
-                    arcs(0f, progress, SolidColor(line), wave)
-                    if (progress > 0f) {
-                        val (end, radius) = geometry.end(progress * SEGMENTS)
-                        drawCircle(line, radius, end)
-                        drawCircle(line, radius, Offset(-end.x, end.y))
-                    }
-                }
-                else -> arcs(0f, 1f, shimmer(line, light, sweep.value), 0f)
-            }
-            val pulse = if (mode == EmblemMode.AVAILABLE || mode == EmblemMode.READY) {
-                1f + 0.16f * sin(PI.toFloat() * sweep.value)
-            } else {
-                1f
-            }
+            val brush = shimmer(colors.primary, colors.onSurface, sweep.value)
+            drawPath(path, brush)
+            scale(-1f, 1f, Offset.Zero) { drawPath(path, brush) }
+            val pulse = if (available) 1f + 0.16f * sin(PI.toFloat() * sweep.value) else 1f
             drawCircle(point, EmblemGeometry.POINT_RADIUS * pulse, Offset.Zero)
         }
     }
@@ -178,23 +204,4 @@ private fun strength(middle: Float, edge: Float) = when {
     middle < 0f -> (1 + middle / edge).coerceAtLeast(0f)
     middle > 1f -> (1 - (middle - 1) / edge).coerceAtLeast(0f)
     else -> 1f
-}
-
-/** Matter that spirals into the point. */
-private fun DrawScope.particles(
-    seconds: Float,
-    color: androidx.compose.ui.graphics.Color,
-    accent: androidx.compose.ui.graphics.Color,
-) {
-    for (i in 0 until PARTICLES) {
-        val life = (i * 0.618f + seconds * 0.35f) % 1f
-        val radius = 122f * (1 - life).pow(0.8f) + 6f
-        val angle = i * 2.4f + life * 5f
-        drawCircle(
-            color = if (i % 5 == 0) accent else color,
-            radius = 2.8f,
-            center = Offset(radius * cos(angle), radius * sin(angle)),
-            alpha = (life * 2.2f).coerceAtMost(1f),
-        )
-    }
 }

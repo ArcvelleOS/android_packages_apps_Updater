@@ -99,10 +99,8 @@ fun UpdateHero(
             item.actions.primary.type == UpdateActionType.START_INSTALL
         HeroLayout(
             emblem = emblemFor(item.phase, progress?.percent),
-            status = if (progress != null) item.status else "",
             headline = when {
                 ready -> stringResource(R.string.hero_local_ready)
-                progress != null -> "${progress.percent.coerceIn(0f, 100f).toInt()}%"
                 item.phase == UpdateOperationPhase.WAITING_FOR_REBOOT ->
                     stringResource(R.string.hero_ready)
                 item.phase == UpdateOperationPhase.ADDON_INSTALLATION_FAILED ->
@@ -110,7 +108,6 @@ fun UpdateHero(
                 item.phase == UpdateOperationPhase.IDLE -> StringUtil.shortVersion(item.buildVersion)
                 else -> item.status
             },
-            isPercentage = progress != null,
             detail = when {
                 ready -> listOf(StringUtil.shortVersion(item.buildVersion), item.buildDate, item.fileSize)
                 progress != null -> listOf(progress.downloadedSize, progress.eta)
@@ -191,8 +188,6 @@ private fun HeroLayout(
     headline: String,
     detail: String,
     modifier: Modifier = Modifier,
-    status: String = "",
-    isPercentage: Boolean = false,
     note: HeroNote? = null,
     actions: @Composable () -> Unit,
 ) {
@@ -204,21 +199,17 @@ private fun HeroLayout(
     ) {
         ArcvelleEmblem(emblem, Modifier.padding(vertical = 12.dp).size(208.dp))
         Column(
-            // Announce a new state once, but not every percent.
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                heading()
-                if (!isPercentage) liveRegion = LiveRegionMode.Polite
-            },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (status.isNotEmpty()) {
-                Text(status, style = type.titleMediumEmphasized, color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center)
-            }
+            // Announce the phase once. The ring exposes progress separately.
             Text(
                 headline,
-                style = if (isPercentage) type.displayLargeEmphasized else type.headlineMediumEmphasized,
+                modifier = Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
+                style = type.headlineMediumEmphasized,
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
             )
