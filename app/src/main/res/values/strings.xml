@@ -221,4 +221,8 @@
     <string name="local_update_incompatible">Choose a newer, non-wiping full ZIP for this device, Android version and build flavor. Older ZIPs require the original ArcvelleOS filename.</string>
     <string name="local_update_verification_error">The ZIP is incomplete or its signature is not trusted by this device.</string>
     <string name="local_update_registration_error">Couldn’t save the verified update. Wait for any current installation to finish and try again.</string>
+    <string name="hero_local_ready">Ready to install</string>
+    <string name="local_delete_copy">Delete imported copy</string>
+    <string name="local_delete_copy_title">Delete imported copy?</string>
+    <string name="local_delete_copy_message">This removes the <xliff:g id="size">%1$s</xliff:g> copy saved by Updater. Your original ZIP stays where you selected it.</string>
 </resources>

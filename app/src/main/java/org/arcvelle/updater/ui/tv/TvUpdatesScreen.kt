@@ -377,7 +377,7 @@ private fun TvConfirmation(
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TvListItem(
-                title = stringResource(android.R.string.ok),
+                title = stringResource(dialog.confirmLabel),
                 onClick = {
                     onDismiss()
                     dialog.onConfirm()

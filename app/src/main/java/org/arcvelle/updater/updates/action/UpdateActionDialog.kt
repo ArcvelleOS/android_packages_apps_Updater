@@ -5,6 +5,7 @@
 
 package org.arcvelle.updater.updates.action
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -20,6 +21,7 @@ data class AlertDialogState(
     val showDismiss: Boolean = false,
     val title: String,
     val text: AnnotatedString,
+    @param:StringRes val confirmLabel: Int = android.R.string.ok,
 )
 
 @Composable
@@ -30,7 +32,7 @@ fun UpdateActionDialog(
     SettingsAlertDialogWithIcon(
         onDismissRequest = onDismiss,
         icon = ImageVector.vectorResource(R.drawable.ic_notification),
-        confirmButton = AlertDialogButton(text = stringResource(android.R.string.ok)) {
+        confirmButton = AlertDialogButton(text = stringResource(dialog.confirmLabel)) {
             onDismiss()
             dialog.onConfirm()
         },

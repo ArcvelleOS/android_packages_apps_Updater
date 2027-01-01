@@ -184,11 +184,27 @@ class UpdateActionHandler(
                 )
             }
 
-            UpdateActionType.DELETE -> showConfirmDialog(
-                title = activity.getString(R.string.confirm_delete_dialog_title),
-                message = activity.getString(R.string.confirm_delete_dialog_message),
-                onConfirm = { updaterController.deleteUpdate(downloadId) },
-            )
+            UpdateActionType.DELETE -> {
+                if (downloadId == Update.LOCAL_ID) {
+                    showConfirmDialog(
+                        title = activity.getString(R.string.local_delete_copy_title),
+                        message = activity.getString(
+                            R.string.local_delete_copy_message,
+                            Formatter.formatShortFileSize(activity, update.fileSize),
+                        ),
+                        confirmLabel = R.string.action_delete,
+                        onConfirm = {
+                            if (isCurrentImport(update)) updaterController.deleteUpdate(downloadId)
+                        },
+                    )
+                } else {
+                    showConfirmDialog(
+                        title = activity.getString(R.string.confirm_delete_dialog_title),
+                        message = activity.getString(R.string.confirm_delete_dialog_message),
+                        onConfirm = { updaterController.deleteUpdate(downloadId) },
+                    )
+                }
+            }
 
             UpdateActionType.EXPORT -> exportUpdate(update)
 
@@ -272,6 +288,14 @@ class UpdateActionHandler(
         )
     }
 
+    // Every import uses the same ID. A dialog may outlive the copy it was opened for.
+    private fun isCurrentImport(update: Update): Boolean {
+        val current = updaterController.getUpdate(Update.LOCAL_ID) ?: return false
+        return current.file != null && current.file == update.file &&
+            current.status == update.status && !updaterController.isBusy &&
+            !updaterController.isWaitingForReboot(Update.LOCAL_ID)
+    }
+
     private fun showInstallConfirmation(update: Update) {
         val hasAddon = DeviceInfoUtils.hasSystemAddons(activity)
         if (hasAddon && !DeviceInfoUtils.isABDevice) {
@@ -297,6 +321,8 @@ class UpdateActionHandler(
             FormatStyle.MEDIUM,
             update.timestamp,
         )
+        val imported = update.downloadId == Update.LOCAL_ID
+        val confirmLabel = if (imported) R.string.action_install else android.R.string.ok
         val buildInfoText = activity.getString(
             R.string.list_build_version_date,
             update.version,
@@ -309,10 +335,15 @@ class UpdateActionHandler(
                     activity.getString(
                         messageRes,
                         buildInfoText,
-                        activity.getString(android.R.string.ok),
+                        activity.getString(confirmLabel),
                     )
                 ),
-                onConfirm = { Utils.triggerUpdate(activity, update.downloadId) },
+                confirmLabel = confirmLabel,
+                onConfirm = {
+                    if (!imported || (isCurrentImport(update) && InstallUtils.canInstall(update))) {
+                        Utils.triggerUpdate(activity, update.downloadId)
+                    }
+                },
                 showDismiss = true,
             )
         )
@@ -327,12 +358,14 @@ class UpdateActionHandler(
     private fun showConfirmDialog(
         title: String,
         message: CharSequence,
+        confirmLabel: Int = android.R.string.ok,
         onConfirm: () -> Unit = {},
     ) {
         showDialog(
             AlertDialogState(
                 title = title,
                 text = AnnotatedString(message.toString()),
+                confirmLabel = confirmLabel,
                 onConfirm = onConfirm,
                 showDismiss = true,
             )

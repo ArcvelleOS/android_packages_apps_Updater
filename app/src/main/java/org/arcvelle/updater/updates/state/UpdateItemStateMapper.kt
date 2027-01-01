@@ -156,7 +156,9 @@ class UpdateItemStateMapper(
                 if (state.canExport) {
                     add(action(UpdateActionType.EXPORT, enabled = !state.isBusy))
                 }
-                if (state.canDelete) {
+                val deleteIsPrimary = update.downloadId == Update.LOCAL_ID &&
+                    buttonActions.primary.type == UpdateActionType.DELETE
+                if (state.canDelete && !deleteIsPrimary) {
                     add(action(type = UpdateActionType.DELETE, enabled = !state.isBusy))
                 }
                 if (update.downloadUrl != null) {
