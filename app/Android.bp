@@ -3,6 +3,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
+// The logo shape, also drawn by the About phone page in Settings.
+filegroup {
+    name: "ArcvelleEmblem-sources",
+    srcs: [
+        "src/main/java/org/arcvelle/updater/ui/emblem/EmblemGeometry.kt",
+        "src/main/java/org/arcvelle/updater/ui/emblem/EmblemPath.kt",
+    ],
+    visibility: [
+        "//packages/apps/ParanoidSettings",
+        "//packages/apps/Settings",
+    ],
+}
+
 android_app {
     name: "Updater",
 
